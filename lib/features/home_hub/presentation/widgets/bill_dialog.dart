@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formatters.dart';
+import '../../../../shared/models/currency.dart';
 
 class BillDraft {
   const BillDraft({required this.amount, required this.period});
@@ -10,7 +11,10 @@ class BillDraft {
 }
 
 class BillDialog extends StatefulWidget {
-  const BillDialog({super.key});
+  const BillDialog({super.key, this.initialAmount});
+
+  /// Сумма в тыйынах, если она уже известна, например из QR-кода.
+  final int? initialAmount;
 
   @override
   State<BillDialog> createState() => _BillDialogState();
@@ -18,7 +22,12 @@ class BillDialog extends StatefulWidget {
 
 class _BillDialogState extends State<BillDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _amountController = TextEditingController();
+  late final _amountController = TextEditingController(
+    text: switch (widget.initialAmount) {
+      final amount? => formatAmountValue(amount, Currency.kgs),
+      null => '',
+    },
+  );
 
   late final List<DateTime> _periods;
   late DateTime _period;

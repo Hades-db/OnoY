@@ -9,6 +9,9 @@ import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/inline_error.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/widgets/total_balance_card.dart';
+import '../../qr_scanner/domain/payment_qr.dart';
+import '../../qr_scanner/presentation/qr_result_screen.dart';
+import '../../qr_scanner/presentation/qr_scanner_screen.dart';
 import '../data/billing_repository.dart';
 import '../data/property_repository.dart';
 import '../domain/bill_summary.dart';
@@ -196,6 +199,33 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     }
   }
 
+  Future<void> _scanReceipt() async {
+    final navigator = Navigator.of(context);
+    final raw = await navigator.push(
+      MaterialPageRoute<String>(builder: (_) => const QrScannerScreen()),
+    );
+    if (raw == null) return;
+    try {
+      final accounts = await _repository.getAllUtilityAccounts();
+      if (!mounted) return;
+      final added = await navigator.push(
+        MaterialPageRoute<bool>(
+          builder: (_) =>
+              QrResultScreen(qr: PaymentQr.parse(raw), accounts: accounts),
+        ),
+      );
+      if (added != true) return;
+      final bills = await _billing.getBills();
+      if (!mounted) return;
+      setState(() => _bills = bills);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Начисление добавлено')),
+      );
+    } catch (error) {
+      _showError('Не удалось загрузить данные: $error');
+    }
+  }
+
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -239,6 +269,15 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
                   .textTheme
                   .bodyMedium
                   ?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _scanReceipt,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Сканировать квитанцию'),
+              ),
             ),
             const SizedBox(height: 24),
             Row(

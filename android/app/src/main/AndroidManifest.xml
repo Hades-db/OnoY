@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Разрешение на камеру добавляет mobile_scanner; без камеры приложение тоже работает. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="OnoY"
         android:allowBackup="false"

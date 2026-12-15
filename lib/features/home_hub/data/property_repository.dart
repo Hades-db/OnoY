@@ -40,6 +40,13 @@ class PropertyRepository {
     return rows.map(UtilityAccount.fromMap).toList();
   }
 
+  /// Лицевые счета всех объектов.
+  Future<List<(Property, UtilityAccount)>> getAllUtilityAccounts() async => [
+        for (final property in await getProperties())
+          for (final account in await getUtilityAccounts(property.id))
+            (property, account),
+      ];
+
   Future<void> saveUtilityAccount({
     required int propertyId,
     required UtilityType type,
