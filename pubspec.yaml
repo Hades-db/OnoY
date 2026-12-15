@@ -1,0 +1,43 @@
+name: onoy
+description: OnoY — простое управление счетами и платежами.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  crypto: ^3.0.8
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  local_auth: ^3.0.3
+  local_auth_android: ^2.3.2
+  path: ^1.9.1
+  sqflite: ^2.4.2
+
+flutter:
+  uses-material-design: true
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  sqflite_common_ffi: ^2.4.8
+
+# Только для тестов: берём SQLite из системы, а не скачиваем с GitHub.
+# На Android приложение работает через sqflite, и эта настройка его не касается.
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: winsqlite3
+      name: sqlite3
+
+# Версии 2.3+ требуют компиляции C-кода (пакет jni), а она не работает, если в
+# пути к Android SDK есть скобки. Само приложение path_provider не использует:
+# он приходит вместе с flutter_secure_storage.
+dependency_overrides:
+  path_provider_android: ">=2.2.0 <2.3.0"
