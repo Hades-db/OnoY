@@ -26,11 +26,11 @@ class PropertySelector extends StatelessWidget {
         children: [
           Expanded(
             child: Material(
-              color: AppColors.surface,
+              color: context.colors.surface,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: AppColors.primary, width: 1.5),
+                side: BorderSide(color: context.colors.primary, width: 1.5),
               ),
               child: InkWell(
                 onTap: onOpen,
@@ -49,8 +49,8 @@ class PropertySelector extends StatelessWidget {
                                   : selected.address,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
+                              style: TextStyle(
+                                color: context.colors.textSecondary,
                                 fontSize: 12,
                               ),
                             ),
@@ -59,8 +59,8 @@ class PropertySelector extends StatelessWidget {
                               selected.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
+                              style: TextStyle(
+                                color: context.colors.textPrimary,
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -68,7 +68,7 @@ class PropertySelector extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.expand_more, color: AppColors.primary),
+                      Icon(Icons.expand_more, color: context.colors.primary),
                     ],
                   ),
                 ),

@@ -37,7 +37,7 @@ class AppDatabase {
 
     return openDatabase(
       databasePath,
-      version: 3,
+      version: 4,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
@@ -64,10 +64,12 @@ class AppDatabase {
         ''');
         await _createBillingTables(database);
         await _createMoneyAccountsTable(database);
+        await _createSettingsTable(database);
       },
       onUpgrade: (database, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createBillingTables(database);
         if (oldVersion < 3) await _createMoneyAccountsTable(database);
+        if (oldVersion < 4) await _createSettingsTable(database);
       },
     );
   }
@@ -97,6 +99,12 @@ class AppDatabase {
       )
     ''');
   }
+
+  /// Настройки, в которых нет ничего секретного, например тема.
+  static Future<void> _createSettingsTable(Database database) =>
+      database.execute(
+        'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+      );
 
   static Future<void> _createMoneyAccountsTable(Database database) async {
     // Полных номеров здесь нет: они лежат в защищённом хранилище.

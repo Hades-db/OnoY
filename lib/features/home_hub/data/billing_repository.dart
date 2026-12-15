@@ -13,7 +13,8 @@ class BillingRepository {
     final database = await _database.database;
     final rows = await database.rawQuery('''
       SELECT b.*, a.property_id, a.service_type, a.provider,
-             p.name AS property_name
+             a.account_number, p.name AS property_name,
+             p.address AS property_address
       FROM bills b
       JOIN utility_accounts a ON a.id = b.utility_account_id
       JOIN properties p ON p.id = a.property_id

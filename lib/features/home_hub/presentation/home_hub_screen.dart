@@ -267,7 +267,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
             child: const Text('Отмена'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.due),
+            style: FilledButton.styleFrom(backgroundColor: context.colors.due),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Удалить'),
           ),
@@ -386,15 +386,15 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
           BillStatus.noBills => null,
           BillStatus.due => Text(
               'К оплате: ${formatMoney(totalDue(bills))}',
-              style: const TextStyle(
-                color: AppColors.due,
+              style: TextStyle(
+                color: context.colors.due,
                 fontWeight: FontWeight.w700,
               ),
             ),
-          BillStatus.paid => const Text(
+          BillStatus.paid => Text(
               'Всё оплачено',
               style: TextStyle(
-                color: AppColors.paid,
+                color: context.colors.paid,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -404,7 +404,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
         const SizedBox(height: 2),
         Text(
           'По всем объектам: ${formatMoney(allDue)}',
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
         ),
       ],
       const SizedBox(height: 10),

@@ -28,10 +28,13 @@ class UtilityCard extends StatelessWidget {
     final account = this.account;
     final status = account == null ? null : statusOf(bills);
     final (amount, amountColor) = switch (status) {
-      null => ('Подключить', AppColors.primary),
-      BillStatus.noBills => ('Нет начислений', AppColors.textSecondary),
-      BillStatus.due => (formatMoney(totalDue(bills)), AppColors.textPrimary),
-      BillStatus.paid => (formatMoney(0), AppColors.paid),
+      null => ('Подключить', context.colors.primary),
+      BillStatus.noBills => ('Нет начислений', context.colors.textSecondary),
+      BillStatus.due => (
+          formatMoney(totalDue(bills)),
+          context.colors.textPrimary
+        ),
+      BillStatus.paid => (formatMoney(0), context.colors.paid),
     };
 
     return SurfaceCard(
@@ -51,15 +54,15 @@ class UtilityCard extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.topRight,
                       child: switch (status) {
-                        BillStatus.due => const _Badge(
+                        BillStatus.due => _Badge(
                             'Долг',
-                            color: AppColors.due,
-                            background: AppColors.dueSoft,
+                            color: context.colors.due,
+                            background: context.colors.dueSoft,
                           ),
-                        BillStatus.paid => const _Badge(
+                        BillStatus.paid => _Badge(
                             'Оплачено',
-                            color: AppColors.paid,
-                            background: AppColors.paidSoft,
+                            color: context.colors.paid,
+                            background: context.colors.paidSoft,
                           ),
                         _ => null,
                       },
@@ -72,8 +75,8 @@ class UtilityCard extends StatelessWidget {
                 type.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: context.colors.textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
@@ -85,8 +88,8 @@ class UtilityCard extends StatelessWidget {
                     : '${account.provider} · ${account.maskedNumber}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: context.colors.textSecondary,
                   fontSize: 12,
                 ),
               ),

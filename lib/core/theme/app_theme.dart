@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-ThemeData buildAppTheme() {
+final lightTheme = _buildTheme(AppPalette.light, Brightness.light);
+final darkTheme = _buildTheme(AppPalette.dark, Brightness.dark);
+
+ThemeData _buildTheme(AppPalette colors, Brightness brightness) {
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(14),
   );
@@ -14,23 +17,29 @@ ThemeData buildAppTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
+    extensions: [colors],
     colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      surface: AppColors.surface,
+      seedColor: BrandColors.teal,
+      brightness: brightness,
     ).copyWith(
-      primary: AppColors.primary,
-      secondaryContainer: AppColors.softPrimary,
-      onSecondaryContainer: AppColors.primaryDark,
-      error: AppColors.due,
-      errorContainer: AppColors.dueSoft,
+      primary: colors.primary,
+      onPrimary: colors.onPrimary,
+      secondaryContainer: colors.softPrimary,
+      onSecondaryContainer: colors.onSoftPrimary,
+      surface: colors.surface,
+      onSurface: colors.textPrimary,
+      onSurfaceVariant: colors.textSecondary,
+      error: colors.due,
+      errorContainer: colors.dueSoft,
     ),
-    scaffoldBackgroundColor: AppColors.background,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.surface,
-      foregroundColor: AppColors.textPrimary,
+    scaffoldBackgroundColor: colors.background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: colors.surface,
+      foregroundColor: colors.textPrimary,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
-      shape: Border(bottom: BorderSide(color: AppColors.border)),
+      shape: Border(bottom: BorderSide(color: colors.border)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -38,23 +47,21 @@ ThemeData buildAppTheme() {
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       ),
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: AppColors.surface),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: AppColors.surface,
-    ),
+    dialogTheme: DialogThemeData(backgroundColor: colors.surface),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: colors.surface),
     inputDecorationTheme: InputDecorationTheme(
-      border: inputBorder(AppColors.border),
-      enabledBorder: inputBorder(AppColors.border),
-      focusedBorder: inputBorder(AppColors.primary, 2),
+      border: inputBorder(colors.border),
+      enabledBorder: inputBorder(colors.border),
+      focusedBorder: inputBorder(colors.primary, 2),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.softPrimary,
+      backgroundColor: colors.surface,
+      indicatorColor: colors.softPrimary,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
           color: states.contains(WidgetState.selected)
-              ? AppColors.primary
-              : AppColors.textSecondary,
+              ? colors.primary
+              : colors.textSecondary,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -62,7 +69,7 @@ ThemeData buildAppTheme() {
         return TextStyle(
           fontSize: 12,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+          color: isSelected ? colors.primary : colors.textSecondary,
         );
       }),
     ),

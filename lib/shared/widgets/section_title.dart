@@ -19,8 +19,8 @@ class SectionTitle extends StatelessWidget {
         children: [
           Text(
             text,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: context.colors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),

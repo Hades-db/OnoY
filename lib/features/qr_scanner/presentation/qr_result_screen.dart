@@ -152,15 +152,15 @@ class _QrResultScreenState extends State<QrResultScreen> {
     final merchant = _qr.merchant;
     return [
       if (merchant != null) ...[
-        const Text(
+        Text(
           'Получатель',
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
         ),
         const SizedBox(height: 4),
         _Title(merchant),
         const SizedBox(height: 16),
       ],
-      const Text('Сумма', style: TextStyle(color: AppColors.textSecondary)),
+      Text('Сумма', style: TextStyle(color: context.colors.textSecondary)),
       const SizedBox(height: 4),
       if (_amounts.isEmpty)
         Text(
@@ -172,7 +172,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
         Text(
           formatMoney(_amounts.single),
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: AppColors.textPrimary,
+                color: context.colors.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
         )
@@ -207,7 +207,7 @@ class _Title extends StatelessWidget {
   Widget build(BuildContext context) => Text(
         text,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppColors.textPrimary,
+              color: context.colors.textPrimary,
               fontWeight: FontWeight.w700,
             ),
       );

@@ -8,6 +8,7 @@ import '../../../shared/models/utility_account.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/inline_error.dart';
 import '../../../shared/widgets/surface_card.dart';
+import '../../receipts/presentation/receipt_screen.dart';
 import '../data/billing_repository.dart';
 import '../data/property_repository.dart';
 import '../domain/bill_summary.dart';
@@ -226,18 +227,23 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
                 Expanded(
                   child: Text(
                     formatPeriod(bill.period),
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: context.colors.textSecondary),
                   ),
                 ),
                 PopupMenuButton<VoidCallback>(
                   onSelected: (action) => action(),
                   itemBuilder: (_) => [
-                    if (paidAt != null)
+                    if (paidAt != null) ...[
+                      PopupMenuItem(
+                        value: () => ReceiptScreen.open(context, bill),
+                        child: const Text('Квитанция PDF'),
+                      ),
                       PopupMenuItem(
                         value: () =>
                             _change(() => _billing.setPaidAt(bill.id, null)),
                         child: const Text('Вернуть в неоплаченные'),
                       ),
+                    ],
                     PopupMenuItem(
                       value: () => _delete(
                         'начисление',
@@ -251,15 +257,19 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
             ),
             Text(
               formatMoney(bill.amount),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: context.colors.textPrimary,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 8),
             if (paidAt == null)
-              FilledButton.tonalIcon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BrandColors.amber,
+                  foregroundColor: BrandColors.onAmber,
+                ),
                 onPressed: () => _change(
                   () => _billing.setPaidAt(bill.id, DateTime.now()),
                 ),
@@ -269,8 +279,8 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
             else
               Text(
                 'Оплачено ${formatDate(paidAt)}',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: context.colors.primary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -318,16 +328,16 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (text, color) = switch (statusOf(bills)) {
-      BillStatus.noBills => ('Нет начислений', AppColors.textSecondary),
-      BillStatus.due => (formatMoney(totalDue(bills)), AppColors.due),
-      BillStatus.paid => ('Оплачено', AppColors.primary),
+      BillStatus.noBills => ('Нет начислений', context.colors.textSecondary),
+      BillStatus.due => (formatMoney(totalDue(bills)), context.colors.due),
+      BillStatus.paid => ('Оплачено', context.colors.paid),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '${account.provider} · л/с ${account.accountNumber}',
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
         ),
         const SizedBox(height: 8),
         Text(
@@ -358,7 +368,7 @@ class _SectionHeader extends StatelessWidget {
             child: Text(
               title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.colors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
             ),

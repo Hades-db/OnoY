@@ -44,10 +44,10 @@ class _PlasticCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final number = _maskedNumber(account);
     final colors = switch (account.network) {
-      CardNetwork.visa => const [Color(0xFF1B3A6B), Color(0xFF2F5FA8)],
-      CardNetwork.mastercard => const [Color(0xFF3A2A2A), Color(0xFF7A4030)],
-      CardNetwork.elcart => const [Color(0xFF0A5F56), Color(0xFF0D8073)],
-      _ => const [Color(0xFF3A4643), Color(0xFF5B6B67)],
+      CardNetwork.visa => const [Color(0xFF047857), Color(0xFF065F46)],
+      CardNetwork.mastercard => const [Color(0xFFDC2626), Color(0xFF991B1B)],
+      CardNetwork.elcart => const [Color(0xFF2563EB), Color(0xFF1E40AF)],
+      _ => const [Color(0xFF475569), Color(0xFF334155)],
     };
     const faded = TextStyle(color: Color(0xD9FFFFFF));
 
@@ -166,7 +166,7 @@ class _AccountRow extends StatelessWidget {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.softPrimary,
+            color: context.colors.softPrimary,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(
@@ -177,12 +177,12 @@ class _AccountRow extends StatelessWidget {
                 MoneyAccountKind.savings => Icons.savings_outlined,
                 MoneyAccountKind.crypto => Icons.currency_bitcoin,
               },
-              color: AppColors.primary),
+              color: context.colors.primary),
         ),
         title: Text(
           formatAmount(account.balance, account.currency),
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: context.colors.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -190,7 +190,7 @@ class _AccountRow extends StatelessWidget {
           number == null ? account.name : '${account.name} · $number',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
         ),
         trailing: number == null
             ? null

@@ -20,9 +20,9 @@ class InfoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,10 +30,10 @@ class InfoCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.softPrimary,
+              color: context.colors.softPrimary,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: AppColors.primary, size: 22),
+            child: Icon(icon, color: context.colors.primary, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -43,17 +43,15 @@ class InfoCard extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: context.colors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   message,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.45),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.colors.textSecondary, height: 1.45),
                 ),
               ],
             ),

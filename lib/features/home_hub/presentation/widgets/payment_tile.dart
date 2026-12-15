@@ -4,8 +4,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/models/bill.dart';
 import '../../../../shared/widgets/surface_card.dart';
+import '../../../receipts/presentation/receipt_screen.dart';
 import 'utility_icon.dart';
 
+/// Запись истории. По нажатию открывает квитанцию в PDF.
 class PaymentTile extends StatelessWidget {
   const PaymentTile({super.key, required this.payment});
 
@@ -15,6 +17,7 @@ class PaymentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return SurfaceCard(
       child: ListTile(
+        onTap: () => ReceiptScreen.open(context, payment),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: UtilityIcon(type: payment.type),
         // Wrap: при крупном шрифте сумма уходит на новую строку целиком.
@@ -24,16 +27,16 @@ class PaymentTile extends StatelessWidget {
           children: [
             Text(
               payment.type.label,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: context.colors.textPrimary,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
             Text(
               formatMoney(payment.amount),
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: context.colors.textPrimary,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -43,7 +46,12 @@ class PaymentTile extends StatelessWidget {
         subtitle: Text(
           '${formatPeriod(payment.period)} · ${payment.propertyName}\n'
           'Оплачено ${formatDate(payment.paidAt!)}',
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
+        ),
+        trailing: Icon(
+          Icons.picture_as_pdf_outlined,
+          color: context.colors.primary,
+          semanticLabel: 'Квитанция PDF',
         ),
       ),
     );

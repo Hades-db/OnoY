@@ -70,7 +70,7 @@ class _PinPadState extends State<PinPad> {
               widget.title,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.colors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
             ),
@@ -85,8 +85,8 @@ class _PinPadState extends State<PinPad> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: widget.isError
-                        ? AppColors.due
-                        : AppColors.textSecondary,
+                        ? context.colors.due
+                        : context.colors.textSecondary,
                   ),
                 ),
               ),
@@ -105,9 +105,9 @@ class _PinPadState extends State<PinPad> {
                       margin: const EdgeInsets.symmetric(horizontal: 9),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: i < _pin.length ? AppColors.primary : null,
-                        border:
-                            Border.all(color: AppColors.primary, width: 1.5),
+                        color: i < _pin.length ? context.colors.primary : null,
+                        border: Border.all(
+                            color: context.colors.primary, width: 1.5),
                       ),
                     ),
                 ],
@@ -133,7 +133,7 @@ class _PinPadState extends State<PinPad> {
                           onPressed: widget.onBiometrics,
                           tooltip: 'Войти по отпечатку или лицу',
                           iconSize: 30,
-                          color: AppColors.primary,
+                          color: context.colors.primary,
                           icon: const Icon(Icons.fingerprint),
                         ),
                 ),
@@ -168,8 +168,8 @@ class _PinPadState extends State<PinPad> {
           onPressed: _enabled ? () => _add(digit) : null,
           style: TextButton.styleFrom(
             shape: const CircleBorder(),
-            backgroundColor: AppColors.softPrimary,
-            foregroundColor: AppColors.textPrimary,
+            backgroundColor: context.colors.softPrimary,
+            foregroundColor: context.colors.textPrimary,
             textStyle:
                 const TextStyle(fontSize: 26, fontWeight: FontWeight.w500),
           ),

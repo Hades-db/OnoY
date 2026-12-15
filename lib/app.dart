@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/accounts/presentation/accounts_controller.dart';
 import 'features/accounts/presentation/accounts_screen.dart';
 import 'features/home_hub/data/property_repository.dart';
@@ -18,7 +20,9 @@ import 'shared/widgets/inline_error.dart';
 import 'shared/widgets/onoy_logo.dart';
 
 class OnoYApp extends StatefulWidget {
-  const OnoYApp({super.key});
+  const OnoYApp({super.key, required this.theme});
+
+  final ThemeController theme;
 
   @override
   State<OnoYApp> createState() => _OnoYAppState();
@@ -72,6 +76,8 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
         _navigatorKey = GlobalKey<NavigatorState>();
         _lockRoute = null;
         _wasOpened = false;
+        // Вместе с базой стёрлась и выбранная тема.
+        widget.theme.load();
       }
       if (_lock.stage == LockStage.open) _wasOpened = true;
     });
@@ -101,7 +107,7 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
   }
 
   Widget _buildHome() {
-    if (_wasOpened) return _MainNavigation(lock: _lock);
+    if (_wasOpened) return _MainNavigation(lock: _lock, theme: widget.theme);
     return switch (_lock.stage) {
       LockStage.loading || LockStage.open => const Scaffold(),
       LockStage.failed => _LockFailedScreen(controller: _lock),
@@ -115,16 +121,28 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      key: ValueKey(_resetCount),
-      navigatorKey: _navigatorKey,
-      title: 'OnoY',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ru'),
-      supportedLocales: const [Locale('ru')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildAppTheme(),
-      home: _buildHome(),
+    return ValueListenableBuilder(
+      valueListenable: widget.theme,
+      builder: (context, themeMode, _) => MaterialApp(
+        key: ValueKey(_resetCount),
+        navigatorKey: _navigatorKey,
+        title: 'OnoY',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ru'),
+        supportedLocales: const [Locale('ru')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: lightTheme,
+        darkTheme: darkTheme,
+        themeMode: themeMode,
+        // Значки строки состояния на экранах без шапки, например при вводе PIN.
+        builder: (context, child) => AnnotatedRegion(
+          value: Theme.of(context).brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: child!,
+        ),
+        home: _buildHome(),
+      ),
     );
   }
 }
@@ -164,9 +182,10 @@ class _LockFailedScreen extends StatelessWidget {
 }
 
 class _MainNavigation extends StatefulWidget {
-  const _MainNavigation({required this.lock});
+  const _MainNavigation({required this.lock, required this.theme});
 
   final LockController lock;
+  final ThemeController theme;
 
   @override
   State<_MainNavigation> createState() => _MainNavigationState();
@@ -181,7 +200,7 @@ class _MainNavigationState extends State<_MainNavigation> {
   int _selectedIndex = _homeTab;
 
   late final _screens = [
-    ProfileScreen(lock: widget.lock),
+    ProfileScreen(lock: widget.lock, theme: widget.theme),
     HomeHubScreen(
       accounts: _accounts,
       onOpenAccounts: () => setState(() => _selectedIndex = _accountsTab),
@@ -228,14 +247,14 @@ class _MainNavigationState extends State<_MainNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: [
-            OnoYLogo(),
-            SizedBox(width: 8),
+            const OnoYLogo(),
+            const SizedBox(width: 8),
             Text(
               'OnoY',
               style: TextStyle(
-                color: AppColors.primary,
+                color: context.colors.primary,
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
               ),

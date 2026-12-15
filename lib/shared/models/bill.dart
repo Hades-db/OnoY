@@ -7,8 +7,10 @@ class Bill {
     required this.accountId,
     required this.propertyId,
     required this.propertyName,
+    required this.propertyAddress,
     required this.type,
     required this.provider,
+    required this.accountNumber,
     required this.amount,
     required this.period,
     this.paidAt,
@@ -18,8 +20,10 @@ class Bill {
   final int accountId;
   final int propertyId;
   final String propertyName;
+  final String propertyAddress;
   final UtilityType type;
   final String provider;
+  final String accountNumber;
 
   /// Сумма в тыйынах, чтобы не терять точность на дробных числах.
   final int amount;
@@ -37,8 +41,10 @@ class Bill {
       accountId: map['utility_account_id'] as int,
       propertyId: map['property_id'] as int,
       propertyName: map['property_name'] as String,
+      propertyAddress: map['property_address'] as String,
       type: UtilityType.values.byName(map['service_type'] as String),
       provider: map['provider'] as String,
+      accountNumber: map['account_number'] as String,
       amount: map['amount'] as int,
       period: DateTime.parse(map['period'] as String),
       paidAt: paidAt == null ? null : DateTime.parse(paidAt),

@@ -17,10 +17,16 @@ dependencies:
   local_auth_android: ^2.3.2
   mobile_scanner: ^7.5.1
   path: ^1.9.1
+  pdf: ^3.13.1
+  printing: ^5.15.1
   sqflite: ^2.4.2
 
 flutter:
   uses-material-design: true
+  # Для PDF: встроенные в формат шрифты не знают кириллицы.
+  assets:
+    - assets/fonts/Roboto-Regular.ttf
+    - assets/fonts/Roboto-Bold.ttf
 
 dev_dependencies:
   flutter_lints: ^6.0.0

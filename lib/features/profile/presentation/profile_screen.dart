@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/theme_controller.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/section_title.dart';
 import '../../../shared/widgets/surface_card.dart';
@@ -7,9 +8,10 @@ import '../../lock/presentation/lock_controller.dart';
 import '../../lock/presentation/pin_flow_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.lock});
+  const ProfileScreen({super.key, required this.lock, required this.theme});
 
   final LockController lock;
+  final ThemeController theme;
 
   void _openPinFlow(BuildContext context, PinFlow flow) {
     Navigator.of(context).push(
@@ -17,6 +19,17 @@ class ProfileScreen extends StatelessWidget {
         builder: (_) => PinFlowScreen(controller: lock, flow: flow),
       ),
     );
+  }
+
+  Future<void> _setTheme(BuildContext context, ThemeMode mode) async {
+    try {
+      await theme.select(mode);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сохранить тему: $error')),
+      );
+    }
   }
 
   Future<void> _setBiometrics(BuildContext context, bool enabled) async {
@@ -75,6 +88,37 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const SectionTitle('Оформление'),
+          const SizedBox(height: 12),
+          SurfaceCard(
+            child: ValueListenableBuilder(
+              valueListenable: theme,
+              builder: (context, selected, _) => RadioGroup<ThemeMode>(
+                groupValue: selected,
+                onChanged: (mode) => _setTheme(context, mode!),
+                child: const Column(
+                  children: [
+                    RadioListTile(
+                      value: ThemeMode.system,
+                      secondary: Icon(Icons.brightness_auto_outlined),
+                      title: Text('Как в системе'),
+                    ),
+                    RadioListTile(
+                      value: ThemeMode.light,
+                      secondary: Icon(Icons.light_mode_outlined),
+                      title: Text('Светлая'),
+                    ),
+                    RadioListTile(
+                      value: ThemeMode.dark,
+                      secondary: Icon(Icons.dark_mode_outlined),
+                      title: Text('Тёмная'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -26,7 +26,7 @@ class TotalBalanceCard extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.primary, AppColors.primaryDark],
+            colors: [BrandColors.teal, BrandColors.tealDark],
           ),
         ),
         child: InkWell(

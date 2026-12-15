@@ -14,7 +14,7 @@ class UtilityIcon extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: AppColors.softPrimary,
+        color: context.colors.softPrimary,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Icon(
@@ -24,7 +24,7 @@ class UtilityIcon extends StatelessWidget {
             UtilityType.waste => Icons.delete_outline,
             UtilityType.internet => Icons.wifi_outlined,
           },
-          color: AppColors.primary),
+          color: context.colors.primary),
     );
   }
 }

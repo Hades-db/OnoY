@@ -21,7 +21,7 @@ class _LogoPainter extends CustomPainter {
     canvas.scale(size.width / 32);
     canvas.drawRRect(
       RRect.fromLTRBR(0, 0, 32, 32, const Radius.circular(8)),
-      Paint()..color = AppColors.primary,
+      Paint()..color = BrandColors.teal,
     );
     final stroke = Paint()
       ..style = PaintingStyle.stroke
@@ -31,14 +31,14 @@ class _LogoPainter extends CustomPainter {
     canvas.drawCircle(
       const Offset(16, 16),
       8,
-      stroke..color = AppColors.surface,
+      stroke..color = Colors.white,
     );
     canvas.drawPath(
       Path()
         ..moveTo(12.5, 16.5)
         ..lineTo(15, 19)
         ..lineTo(20, 13.5),
-      stroke..color = AppColors.accent,
+      stroke..color = BrandColors.amber,
     );
   }
 
