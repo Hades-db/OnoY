@@ -8,6 +8,7 @@ import '../../../../shared/widgets/surface_card.dart';
 import '../../domain/bill_summary.dart';
 import 'utility_icon.dart';
 
+/// Плитка услуги в сетке главного экрана.
 class UtilityCard extends StatelessWidget {
   const UtilityCard({
     super.key,
@@ -25,41 +26,113 @@ class UtilityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = this.account;
-    final (status, statusColor) = account == null
-        ? ('Подключить', AppColors.primary)
-        : switch (statusOf(bills)) {
-            BillStatus.noBills => ('Нет начислений', AppColors.textSecondary),
-            BillStatus.due => (formatMoney(totalDue(bills)), AppColors.due),
-            BillStatus.paid => ('Оплачено', AppColors.primary),
-          };
+    final status = account == null ? null : statusOf(bills);
+    final (amount, amountColor) = switch (status) {
+      null => ('Подключить', AppColors.primary),
+      BillStatus.noBills => ('Нет начислений', AppColors.textSecondary),
+      BillStatus.due => (formatMoney(totalDue(bills)), AppColors.textPrimary),
+      BillStatus.paid => (formatMoney(0), AppColors.paid),
+    };
 
     return SurfaceCard(
-      child: ListTile(
+      child: InkWell(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: UtilityIcon(type: type),
-        title: Text(
-          type.label,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UtilityIcon(type: type),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: switch (status) {
+                        BillStatus.due => const _Badge(
+                            'Долг',
+                            color: AppColors.due,
+                            background: AppColors.dueSoft,
+                          ),
+                        BillStatus.paid => const _Badge(
+                            'Оплачено',
+                            color: AppColors.paid,
+                            background: AppColors.paidSoft,
+                          ),
+                        _ => null,
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                type.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                account == null
+                    ? 'Счёт не привязан'
+                    : '${account.provider} · ${account.maskedNumber}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  amount,
+                  style: TextStyle(
+                    color: amountColor,
+                    fontSize: status == BillStatus.due ? 17 : 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        subtitle: Text(
-          account == null
-              ? 'Счёт не привязан'
-              : '${account.provider} · ${account.maskedNumber}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        trailing: Text(
-          status,
-          style: TextStyle(
-            color: statusColor,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.text, {required this.color, required this.background});
+
+  final String text;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

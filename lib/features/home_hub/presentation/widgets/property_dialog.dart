@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/models/property.dart';
+
 class PropertyDraft {
   const PropertyDraft({required this.name, required this.address});
 
@@ -8,7 +10,10 @@ class PropertyDraft {
 }
 
 class PropertyDialog extends StatefulWidget {
-  const PropertyDialog({super.key});
+  const PropertyDialog({super.key, this.property});
+
+  /// Если передан, форма открывается для изменения.
+  final Property? property;
 
   @override
   State<PropertyDialog> createState() => _PropertyDialogState();
@@ -16,8 +21,12 @@ class PropertyDialog extends StatefulWidget {
 
 class _PropertyDialogState extends State<PropertyDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _addressController = TextEditingController();
+  late final _nameController = TextEditingController(
+    text: widget.property?.name,
+  );
+  late final _addressController = TextEditingController(
+    text: widget.property?.address,
+  );
 
   @override
   void dispose() {
@@ -39,7 +48,10 @@ class _PropertyDialogState extends State<PropertyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Новый объект'),
+      scrollable: true,
+      title: Text(
+        widget.property == null ? 'Новый объект' : 'Изменить объект',
+      ),
       content: Form(
         key: _formKey,
         child: Column(

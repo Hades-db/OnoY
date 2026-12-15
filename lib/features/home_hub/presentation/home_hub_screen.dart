@@ -7,11 +7,9 @@ import '../../../shared/models/property.dart';
 import '../../../shared/models/utility_account.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/inline_error.dart';
+import '../../../shared/widgets/section_title.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/widgets/total_balance_card.dart';
-import '../../qr_scanner/domain/payment_qr.dart';
-import '../../qr_scanner/presentation/qr_result_screen.dart';
-import '../../qr_scanner/presentation/qr_scanner_screen.dart';
 import '../data/billing_repository.dart';
 import '../data/property_repository.dart';
 import '../domain/bill_summary.dart';
@@ -19,6 +17,7 @@ import 'payment_history_screen.dart';
 import 'utility_details_screen.dart';
 import 'widgets/payment_tile.dart';
 import 'widgets/property_dialog.dart';
+import 'widgets/property_selector.dart';
 import 'widgets/utility_account_dialog.dart';
 import 'widgets/utility_card.dart';
 
@@ -27,10 +26,14 @@ class HomeHubScreen extends StatefulWidget {
     super.key,
     required this.accounts,
     required this.onOpenAccounts,
+    required this.billsChanged,
   });
 
   final AccountsController accounts;
   final VoidCallback onOpenAccounts;
+
+  /// Сообщает, что начисления изменились вне этого экрана: через QR-сканер.
+  final Listenable billsChanged;
 
   @override
   State<HomeHubScreen> createState() => _HomeHubScreenState();
@@ -63,7 +66,23 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
   @override
   void initState() {
     super.initState();
+    widget.billsChanged.addListener(_reloadBills);
     _loadProperties();
+  }
+
+  @override
+  void dispose() {
+    widget.billsChanged.removeListener(_reloadBills);
+    super.dispose();
+  }
+
+  Future<void> _reloadBills() async {
+    try {
+      final bills = await _billing.getBills();
+      if (mounted) setState(() => _bills = bills);
+    } catch (error) {
+      _showError('Не удалось обновить данные: $error');
+    }
   }
 
   Future<void> _loadProperties({int? preferredPropertyId}) async {
@@ -199,30 +218,68 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     }
   }
 
-  Future<void> _scanReceipt() async {
-    final navigator = Navigator.of(context);
-    final raw = await navigator.push(
-      MaterialPageRoute<String>(builder: (_) => const QrScannerScreen()),
+  Future<void> _openProperties() async {
+    final choice = await showPropertySheet(
+      context,
+      properties: _properties,
+      selectedId: _selectedPropertyId,
     );
-    if (raw == null) return;
+    if (choice == null || !mounted) return;
+    final (action, property) = choice;
+    await switch (action) {
+      PropertyAction.select => _selectProperty(property),
+      PropertyAction.edit => _editProperty(property),
+      PropertyAction.delete => _deleteProperty(property),
+    };
+  }
+
+  Future<void> _editProperty(Property property) async {
+    final draft = await showDialog<PropertyDraft>(
+      context: context,
+      builder: (_) => PropertyDialog(property: property),
+    );
+    if (draft == null) return;
     try {
-      final accounts = await _repository.getAllUtilityAccounts();
-      if (!mounted) return;
-      final added = await navigator.push(
-        MaterialPageRoute<bool>(
-          builder: (_) =>
-              QrResultScreen(qr: PaymentQr.parse(raw), accounts: accounts),
-        ),
+      await _repository.updateProperty(
+        property.id,
+        name: draft.name,
+        address: draft.address,
       );
-      if (added != true) return;
-      final bills = await _billing.getBills();
-      if (!mounted) return;
-      setState(() => _bills = bills);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Начисление добавлено')),
-      );
+      await _loadProperties(preferredPropertyId: _selectedPropertyId);
     } catch (error) {
-      _showError('Не удалось загрузить данные: $error');
+      _showError('Не удалось изменить объект: $error');
+    }
+  }
+
+  Future<void> _deleteProperty(Property property) async {
+    final count = _bills.where((b) => b.propertyId == property.id).length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Удалить «${property.name}»?'),
+        content: Text(
+          'Вместе с объектом навсегда удалятся его лицевые счета, показания '
+          'и история платежей. Начислений в нём: $count.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.due),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _repository.deleteProperty(property.id);
+      await _loadProperties(preferredPropertyId: _selectedPropertyId);
+    } catch (error) {
+      _showError('Не удалось удалить объект: $error');
     }
   }
 
@@ -234,258 +291,162 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accountsByType = {
-      for (final account in _accounts) account.type: account,
-    };
-
     final payments = paymentHistory(_bills);
+    final property = _selectedProperty;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'OnoY',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_isLoading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (_propertiesError != null)
+            InlineError(
+              message: 'Не удалось загрузить объекты: $_propertiesError',
+              onRetry: _loadProperties,
+            )
+          else if (property == null) ...[
+            const InfoCard(
+              icon: Icons.home_work_outlined,
+              title: 'Добавьте первый объект',
+              message: 'Квартиру, дом или офис — всё, за что вы платите '
+                  'коммунальные счета.',
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Мой дом',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Счета и платежи — в одном месте',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _scanReceipt,
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Сканировать квитанцию'),
+                onPressed: _addProperty,
+                icon: const Icon(Icons.add_home_work_outlined),
+                label: const Text('Добавить объект'),
               ),
             ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Мои объекты',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _addProperty,
-                  icon: const Icon(Icons.add_home_work_outlined),
-                  label: const Text('Добавить объект'),
-                ),
-              ],
+          ] else
+            PropertySelector(
+              selected: property,
+              onOpen: _openProperties,
+              onAdd: _addProperty,
             ),
-            const SizedBox(height: 12),
-            if (_isLoading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (_propertiesError != null)
-              InlineError(
-                message: 'Не удалось загрузить объекты: $_propertiesError',
-                onRetry: _loadProperties,
-              )
-            else if (_properties.isEmpty)
-              const InfoCard(
-                icon: Icons.home_work_outlined,
-                title: 'Добавьте первый объект',
-                message:
-                    'Создайте карточку жилья, чтобы сохранять привязанные к нему коммунальные счета.',
-              )
-            else ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final property in _properties)
-                    ChoiceChip(
-                      label: Text(property.name),
-                      selected: property.id == _selectedPropertyId,
-                      onSelected: (_) => _selectProperty(property),
-                    ),
-                ],
-              ),
-              if (_selectedProperty case final property?) ...[
-                if (property.address.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    property.address,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                Text(
-                  'Коммунальные услуги',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 12),
-                if (_accountsError != null)
-                  InlineError(
-                    message:
-                        'Не удалось загрузить лицевые счета: $_accountsError',
-                    onRetry: () => _selectProperty(property),
-                  )
-                else if (_areAccountsLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else
-                  for (final type in UtilityType.values)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: UtilityCard(
-                        type: type,
-                        account: accountsByType[type],
-                        bills: [
-                          for (final bill in _bills)
-                            if (bill.accountId == accountsByType[type]?.id)
-                              bill,
-                        ],
-                        onTap: () => switch (accountsByType[type]) {
-                          final account? => _openUtility(account),
-                          null => _connectUtility(type),
-                        },
-                      ),
-                    ),
-              ],
-            ],
-            if (_selectedProperty case final property?) ...[
-              const SizedBox(height: 14),
-              _TotalDueCard(
-                property: property,
-                bills: _bills,
-                showAllProperties: _properties.length > 1,
-              ),
-            ],
-            const SizedBox(height: 14),
-            TotalBalanceCard(
-              controller: widget.accounts,
-              onTap: widget.onOpenAccounts,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'История платежей',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            if (payments.isEmpty)
-              const InfoCard(
-                icon: Icons.receipt_long_outlined,
-                title: 'История пока пуста',
-                message: 'Здесь появятся начисления, отмеченные оплаченными.',
-              ),
-            for (final payment in payments.take(_recentPaymentsCount))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: PaymentTile(payment: payment),
-              ),
-            if (payments.length > _recentPaymentsCount)
-              Center(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PaymentHistoryScreen(payments: payments),
-                    ),
-                  ),
-                  child: Text('Все платежи (${payments.length})'),
-                ),
-              ),
+          const SizedBox(height: 12),
+          TotalBalanceCard(
+            controller: widget.accounts,
+            onTap: widget.onOpenAccounts,
+          ),
+          if (property != null) ...[
+            const SizedBox(height: 18),
+            ..._utilities(property),
           ],
-        ),
+          const SizedBox(height: 18),
+          SectionTitle(
+            'История платежей',
+            trailing: payments.length <= _recentPaymentsCount
+                ? null
+                : TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            PaymentHistoryScreen(payments: payments),
+                      ),
+                    ),
+                    child: Text('Все (${payments.length})'),
+                  ),
+          ),
+          const SizedBox(height: 10),
+          if (payments.isEmpty)
+            const InfoCard(
+              icon: Icons.receipt_long_outlined,
+              title: 'История пока пуста',
+              message: 'Здесь появятся начисления, отмеченные оплаченными.',
+            ),
+          for (final payment in payments.take(_recentPaymentsCount))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: PaymentTile(payment: payment),
+            ),
+        ],
       ),
     );
   }
-}
 
-class _TotalDueCard extends StatelessWidget {
-  const _TotalDueCard({
-    required this.property,
-    required this.bills,
-    required this.showAllProperties,
-  });
+  List<Widget> _utilities(Property property) {
+    final bills = _bills.where((b) => b.propertyId == property.id).toList();
+    final status = statusOf(bills);
+    final allDue = totalDue(_bills);
 
-  final Property property;
-  final List<Bill> bills;
-  final bool showAllProperties;
-
-  @override
-  Widget build(BuildContext context) {
-    final propertyBills = bills.where((b) => b.propertyId == property.id);
-    final title = switch (statusOf(propertyBills)) {
-      BillStatus.noBills => 'Нет начислений',
-      BillStatus.due => formatMoney(totalDue(propertyBills)),
-      BillStatus.paid => 'Всё оплачено',
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(18),
+    return [
+      SectionTitle(
+        'Коммунальные счета',
+        trailing: switch (status) {
+          BillStatus.noBills => null,
+          BillStatus.due => Text(
+              'К оплате: ${formatMoney(totalDue(bills))}',
+              style: const TextStyle(
+                color: AppColors.due,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          BillStatus.paid => const Text(
+              'Всё оплачено',
+              style: TextStyle(
+                color: AppColors.paid,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+        },
       ),
-      child: DefaultTextStyle(
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium!
-            .copyWith(color: Colors.white),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('К оплате · ${property.name}'),
-            const SizedBox(height: 6),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              showAllProperties
-                  ? 'По всем объектам: ${formatMoney(totalDue(bills))}'
-                  : 'Откройте услугу, чтобы добавить сумму из квитанции',
-            ),
-          ],
+      if (_properties.length > 1 && allDue > totalDue(bills)) ...[
+        const SizedBox(height: 2),
+        Text(
+          'По всем объектам: ${formatMoney(allDue)}',
+          style: const TextStyle(color: AppColors.textSecondary),
         ),
-      ),
+      ],
+      const SizedBox(height: 10),
+      if (_accountsError != null)
+        InlineError(
+          message: 'Не удалось загрузить лицевые счета: $_accountsError',
+          onRetry: () => _selectProperty(property),
+        )
+      else if (_areAccountsLoading)
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else
+        for (var i = 0; i < UtilityType.values.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _utilityCard(UtilityType.values[i])),
+                  const SizedBox(width: 10),
+                  Expanded(child: _utilityCard(UtilityType.values[i + 1])),
+                ],
+              ),
+            ),
+          ),
+    ];
+  }
+
+  Widget _utilityCard(UtilityType type) {
+    final account = _accounts.where((a) => a.type == type).firstOrNull;
+    return UtilityCard(
+      type: type,
+      account: account,
+      bills: [
+        for (final bill in _bills)
+          if (bill.accountId == account?.id) bill,
+      ],
+      onTap: () =>
+          account == null ? _connectUtility(type) : _openUtility(account),
     );
   }
 }

@@ -53,6 +53,7 @@ class _UtilityAccountDialogState extends State<UtilityAccountDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(
         '${widget.account == null ? 'Подключить' : 'Изменить'}: ${widget.type.label}',
       ),

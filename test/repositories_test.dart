@@ -91,6 +91,32 @@ void main() {
     expect((await billing.getReadings(account.id)).single.value, 10.5);
   });
 
+  test('изменение и удаление объекта не затрагивают другие', () async {
+    final home = await properties.addProperty(name: 'Квратира', address: '');
+    final office = await properties.addProperty(name: 'Офис', address: '');
+    for (final id in [home, office]) {
+      final account = await connectElectricity(id);
+      await billing.addBill(
+        accountId: account.id,
+        amount: 100,
+        period: DateTime(2026, 12),
+      );
+      await billing.addReading(accountId: account.id, value: 1);
+    }
+
+    await properties.updateProperty(home, name: 'Квартира', address: 'Адрес');
+    final updated = (await properties.getProperties())
+        .singleWhere((property) => property.id == home);
+    expect((updated.name, updated.address), ('Квартира', 'Адрес'));
+    expect(await billing.getBills(), hasLength(2));
+
+    await properties.deleteProperty(home);
+    expect((await properties.getProperties()).single.id, office);
+    expect((await billing.getBills()).single.propertyId, office);
+    final readings = await (await database.database).query('meter_readings');
+    expect(readings, hasLength(1));
+  });
+
   test('база версии 1 обновляется без потери данных', () async {
     final old = await databaseFactory.openDatabase(
       join(directory.path, 'test.db'),

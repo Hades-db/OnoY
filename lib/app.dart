@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme/app_colors.dart';
+import 'core/theme/app_theme.dart';
 import 'features/accounts/presentation/accounts_controller.dart';
 import 'features/accounts/presentation/accounts_screen.dart';
+import 'features/home_hub/data/property_repository.dart';
 import 'features/home_hub/presentation/home_hub_screen.dart';
 import 'features/lock/presentation/lock_controller.dart';
 import 'features/lock/presentation/lock_screen.dart';
 import 'features/lock/presentation/pin_flow_screen.dart';
 import 'features/profile/presentation/profile_screen.dart';
+import 'features/qr_scanner/domain/payment_qr.dart';
+import 'features/qr_scanner/presentation/qr_result_screen.dart';
+import 'features/qr_scanner/presentation/qr_scanner_screen.dart';
 import 'shared/widgets/inline_error.dart';
+import 'shared/widgets/onoy_logo.dart';
 
 class OnoYApp extends StatefulWidget {
   const OnoYApp({super.key});
@@ -117,31 +123,7 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
       locale: const Locale('ru'),
       supportedLocales: const [Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          surface: AppColors.surface,
-        ),
-        scaffoldBackgroundColor: AppColors.background,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.background,
-          foregroundColor: AppColors.textPrimary,
-          centerTitle: false,
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: AppColors.surface,
-          indicatorColor: AppColors.primary.withValues(alpha: 0.12),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final isSelected = states.contains(WidgetState.selected);
-            return TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
-            );
-          }),
-        ),
-      ),
+      theme: buildAppTheme(),
       home: _buildHome(),
     );
   }
@@ -191,16 +173,19 @@ class _MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<_MainNavigation> {
+  static const _homeTab = 1;
   static const _accountsTab = 2;
 
   final _accounts = AccountsController()..load();
-  int _selectedIndex = 1;
+  final _billsChanged = ValueNotifier(0);
+  int _selectedIndex = _homeTab;
 
   late final _screens = [
     ProfileScreen(lock: widget.lock),
     HomeHubScreen(
       accounts: _accounts,
       onOpenAccounts: () => setState(() => _selectedIndex = _accountsTab),
+      billsChanged: _billsChanged,
     ),
     AccountsScreen(controller: _accounts),
   ];
@@ -208,12 +193,66 @@ class _MainNavigationState extends State<_MainNavigation> {
   @override
   void dispose() {
     _accounts.dispose();
+    _billsChanged.dispose();
     super.dispose();
+  }
+
+  Future<void> _scanReceipt() async {
+    final navigator = Navigator.of(context);
+    final raw = await navigator.push(
+      MaterialPageRoute<String>(builder: (_) => const QrScannerScreen()),
+    );
+    if (raw == null) return;
+    var message = 'Начисление добавлено';
+    try {
+      final accounts = await PropertyRepository().getAllUtilityAccounts();
+      if (!mounted) return;
+      final added = await navigator.push(
+        MaterialPageRoute<bool>(
+          builder: (_) =>
+              QrResultScreen(qr: PaymentQr.parse(raw), accounts: accounts),
+        ),
+      );
+      if (added != true || !mounted) return;
+      _billsChanged.value++;
+      setState(() => _selectedIndex = _homeTab);
+    } catch (error) {
+      message = 'Не удалось загрузить данные: $error';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            OnoYLogo(),
+            SizedBox(width: 8),
+            Text(
+              'OnoY',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.tonalIcon(
+              onPressed: _scanReceipt,
+              icon: const Icon(Icons.qr_code_scanner, size: 18),
+              label: const Text('Сканер QR'),
+            ),
+          ),
+        ],
+      ),
       body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,

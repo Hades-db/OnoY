@@ -29,6 +29,26 @@ class PropertyRepository {
     });
   }
 
+  Future<void> updateProperty(
+    int id, {
+    required String name,
+    required String address,
+  }) async {
+    final database = await _database.database;
+    await database.update(
+      'properties',
+      {'name': name, 'address': address},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// Вместе с объектом база удаляет его лицевые счета, начисления и показания.
+  Future<void> deleteProperty(int id) async {
+    final database = await _database.database;
+    await database.delete('properties', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<List<UtilityAccount>> getUtilityAccounts(int propertyId) async {
     final database = await _database.database;
     final rows = await database.query(

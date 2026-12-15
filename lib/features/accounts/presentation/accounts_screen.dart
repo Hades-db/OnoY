@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/sensitive_clipboard.dart';
 import '../../../shared/models/money_account.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/inline_error.dart';
+import '../../../shared/widgets/section_title.dart';
 import 'accounts_controller.dart';
 import 'money_account_form_screen.dart';
 import 'widgets/money_account_tile.dart';
@@ -177,21 +177,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     return SafeArea(
       child: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-            Text(
-              'Счета',
-              style: textTheme.headlineMedium?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 16),
             TotalBalanceCard(controller: _controller),
             const SizedBox(height: 12),
             FilledButton.tonalIcon(
@@ -226,7 +217,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   _controller.accounts
                       .where((account) => kinds.contains(account.kind))
                       .toList(),
-                  textTheme,
                 ),
           ],
         ),
@@ -237,18 +227,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
   List<Widget> _section(
     String title,
     List<MoneyAccount> accounts,
-    TextTheme textTheme,
   ) {
     if (accounts.isEmpty) return const [];
     return [
       const SizedBox(height: 24),
-      Text(
-        title,
-        style: textTheme.titleMedium?.copyWith(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      SectionTitle(title),
       for (final account in accounts) ...[
         const SizedBox(height: 12),
         MoneyAccountTile(

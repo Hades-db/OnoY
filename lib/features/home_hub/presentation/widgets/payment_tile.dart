@@ -17,20 +17,33 @@ class PaymentTile extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: UtilityIcon(type: payment.type),
-        title: Text(
-          '${payment.type.label} · ${formatPeriod(payment.period)}',
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
+        // Wrap: при крупном шрифте сумма уходит на новую строку целиком.
+        title: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            Text(
+              payment.type.label,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              formatMoney(payment.amount),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
         subtitle: Text(
-          '${payment.propertyName} · оплачено ${formatDate(payment.paidAt!)}',
+          '${formatPeriod(payment.period)} · ${payment.propertyName}\n'
+          'Оплачено ${formatDate(payment.paidAt!)}',
           style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        trailing: Text(
-          formatMoney(payment.amount),
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
     );

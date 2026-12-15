@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/info_card.dart';
+import '../../../shared/widgets/section_title.dart';
 import '../../../shared/widgets/surface_card.dart';
 import '../../lock/presentation/lock_controller.dart';
 import '../../lock/presentation/pin_flow_screen.dart';
@@ -32,26 +32,11 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          Text(
-            'Профиль',
-            style: textTheme.headlineMedium?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Безопасность',
-            style: textTheme.titleMedium?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          const SectionTitle('Безопасность'),
           const SizedBox(height: 12),
           SurfaceCard(
             child: ListenableBuilder(
