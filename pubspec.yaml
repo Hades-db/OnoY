@@ -23,8 +23,9 @@ dependencies:
 
 flutter:
   uses-material-design: true
-  # Для PDF: встроенные в формат шрифты не знают кириллицы.
   assets:
+    - assets/images/logo.png
+    # Для PDF: встроенные в формат шрифты не знают кириллицы.
     - assets/fonts/Roboto-Regular.ttf
     - assets/fonts/Roboto-Bold.ttf
 
