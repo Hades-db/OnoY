@@ -1,0 +1,128 @@
+import '../../../core/utils/formatters.dart';
+import '../../../shared/models/bill.dart';
+import '../../../shared/models/utility_account.dart';
+
+class ReminderSettings {
+  const ReminderSettings({
+    this.bills = false,
+    this.readings = false,
+    this.day = 10,
+    this.hour = 10,
+    this.minute = 0,
+  });
+
+  /// Чтобы выбранный день был в каждом месяце, включая февраль.
+  static const maxDay = 28;
+
+  /// Напоминать о неоплаченных счетах.
+  final bool bills;
+
+  /// Напоминать внести показания счётчиков.
+  final bool readings;
+  final int day;
+  final int hour;
+  final int minute;
+
+  bool get isEnabled => bills || readings;
+
+  ReminderSettings copyWith({
+    bool? bills,
+    bool? readings,
+    int? day,
+    int? hour,
+    int? minute,
+  }) =>
+      ReminderSettings(
+        bills: bills ?? this.bills,
+        readings: readings ?? this.readings,
+        day: day ?? this.day,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+      );
+}
+
+/// Счётчик и дата его последнего показания.
+typedef Meter = ({UtilityType type, DateTime? lastReading});
+
+class PlannedReminder {
+  const PlannedReminder({
+    required this.id,
+    required this.at,
+    required this.title,
+    required this.body,
+  });
+
+  final int id;
+  final DateTime at;
+  final String title;
+  final String body;
+}
+
+/// Уведомления на ближайшие [months] месяцев.
+///
+/// План составляется заново при каждом изменении данных, а запас в несколько
+/// месяцев нужен на случай, если приложение долго не открывали.
+List<PlannedReminder> planReminders({
+  required DateTime now,
+  required ReminderSettings settings,
+  required Iterable<Bill> bills,
+  required Iterable<Meter> meters,
+  int months = 3,
+}) {
+  final unpaid = bills.where((bill) => !bill.isPaid).toList();
+  final total = unpaid.fold(0, (sum, bill) => sum + bill.amount);
+  final plan = <PlannedReminder>[];
+
+  for (final (index, at) in _dates(now, settings, months).indexed) {
+    if (settings.bills && unpaid.isNotEmpty) {
+      plan.add(
+        PlannedReminder(
+          id: 100 + index,
+          at: at,
+          title: 'Пора оплатить счета',
+          body: 'Не оплачено: ${_types(unpaid.map((bill) => bill.type))} — '
+              'всего ${formatMoney(total)}',
+        ),
+      );
+    }
+
+    // Если показание за этот месяц уже внесено, напоминать не о чем.
+    final waiting = meters.where((meter) {
+      final last = meter.lastReading;
+      return last == null ||
+          DateTime(last.year, last.month).isBefore(DateTime(at.year, at.month));
+    });
+    if (settings.readings && waiting.isNotEmpty) {
+      plan.add(
+        PlannedReminder(
+          id: 200 + index,
+          at: at,
+          title: 'Пора внести показания',
+          body: 'Счётчики: ${_types(waiting.map((meter) => meter.type))}',
+        ),
+      );
+    }
+  }
+  return plan;
+}
+
+List<DateTime> _dates(DateTime now, ReminderSettings settings, int count) {
+  DateTime inMonth(int offset) => DateTime(
+        now.year,
+        now.month + offset,
+        settings.day,
+        settings.hour,
+        settings.minute,
+      );
+  final first = inMonth(0).isAfter(now) ? 0 : 1;
+  return [for (var i = 0; i < count; i++) inMonth(first + i)];
+}
+
+/// «электричество, газ» — без повторов, в обычном порядке услуг.
+String _types(Iterable<UtilityType> types) {
+  final unique = types.toSet();
+  return [
+    for (final type in UtilityType.values)
+      if (unique.contains(type)) type.label,
+  ].join(', ');
+}

@@ -6,12 +6,20 @@ import '../../../shared/widgets/section_title.dart';
 import '../../../shared/widgets/surface_card.dart';
 import '../../lock/presentation/lock_controller.dart';
 import '../../lock/presentation/pin_flow_screen.dart';
+import '../../reminders/presentation/reminder_controller.dart';
+import '../../reminders/presentation/reminder_settings_card.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.lock, required this.theme});
+  const ProfileScreen({
+    super.key,
+    required this.lock,
+    required this.theme,
+    required this.reminders,
+  });
 
   final LockController lock;
   final ThemeController theme;
+  final ReminderController reminders;
 
   void _openPinFlow(BuildContext context, PinFlow flow) {
     Navigator.of(context).push(
@@ -92,6 +100,10 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          const SectionTitle('Напоминания'),
+          const SizedBox(height: 12),
+          ReminderSettingsCard(controller: reminders),
+          const SizedBox(height: 20),
           const SectionTitle('Оформление'),
           const SizedBox(height: 12),
           SurfaceCard(
@@ -126,7 +138,7 @@ class ProfileScreen extends StatelessWidget {
           const InfoCard(
             icon: Icons.person_outline,
             title: 'Скоро здесь появится больше',
-            message: 'Личные данные, уведомления о новых счетах и поддержка.',
+            message: 'Личные данные и поддержка.',
           ),
         ],
       ),

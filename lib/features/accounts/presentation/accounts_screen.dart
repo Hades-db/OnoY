@@ -8,8 +8,8 @@ import '../../../shared/widgets/inline_error.dart';
 import '../../../shared/widgets/section_title.dart';
 import 'accounts_controller.dart';
 import 'money_account_form_screen.dart';
-import 'widgets/money_account_tile.dart';
-import 'widgets/total_balance_card.dart';
+import 'widgets/account_list_card.dart';
+import 'widgets/bank_card.dart';
 
 enum _AccountAction { copy, edit, delete }
 
@@ -23,10 +23,11 @@ class AccountsScreen extends StatefulWidget {
 }
 
 class _AccountsScreenState extends State<AccountsScreen> {
-  static const _sections = {
-    'Банковские карты': {MoneyAccountKind.card},
-    'Кошельки и счета': {MoneyAccountKind.wallet, MoneyAccountKind.savings},
-    'Криптовалюта': {MoneyAccountKind.crypto},
+  /// Списки под картами, каждый в своей карточке.
+  static const _lists = {
+    MoneyAccountKind.wallet: 'Электронные кошельки',
+    MoneyAccountKind.savings: 'Счета и вклады',
+    MoneyAccountKind.crypto: 'Криптокошельки',
   };
 
   AccountsController get _controller => widget.controller;
@@ -62,14 +63,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ),
       ),
     );
-    if (kind == null || !mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            MoneyAccountFormScreen(kind: kind, onSave: _controller.add),
-      ),
-    );
+    if (kind != null && mounted) await _openForm(kind);
   }
+
+  Future<void> _openForm(MoneyAccountKind kind) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              MoneyAccountFormScreen(kind: kind, onSave: _controller.add),
+        ),
+      );
 
   Future<void> _copyNumber(MoneyAccount account) async {
     try {
@@ -183,63 +185,75 @@ class _AccountsScreenState extends State<AccountsScreen> {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-            TotalBalanceCard(controller: _controller),
-            const SizedBox(height: 12),
-            FilledButton.tonalIcon(
-              onPressed: _add,
-              icon: const Icon(Icons.add_card_outlined),
-              label: const Text('Добавить счёт или карту'),
-            ),
             if (_controller.isLoading)
               const Padding(
                 padding: EdgeInsets.all(24),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_controller.error case final error?) ...[
-              const SizedBox(height: 20),
+            else if (_controller.error case final error?)
               InlineError(
                 message: 'Не удалось загрузить счета: $error',
                 onRetry: _controller.load,
-              ),
-            ] else if (_controller.accounts.isEmpty) ...[
-              const SizedBox(height: 20),
-              const InfoCard(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Счетов пока нет',
-                message: 'Добавьте карты, кошельки и вклады, чтобы видеть все '
-                    'деньги сразу. Балансы пока вводятся вручную.',
-              ),
-            ] else
-              for (final MapEntry(key: title, value: kinds)
-                  in _sections.entries)
-                ..._section(
-                  title,
-                  _controller.accounts
-                      .where((account) => kinds.contains(account.kind))
-                      .toList(),
+              )
+            else ...[
+              if (_controller.accounts.isEmpty) ...[
+                const InfoCard(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'Счетов пока нет',
+                  message: 'Добавьте карты, кошельки и вклады, чтобы видеть '
+                      'все деньги сразу. Балансы пока вводятся вручную.',
                 ),
+                const SizedBox(height: 12),
+              ] else
+                ..._content(),
+              FilledButton.icon(
+                onPressed: _add,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('Добавить счёт или карту'),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _section(
-    String title,
-    List<MoneyAccount> accounts,
-  ) {
-    if (accounts.isEmpty) return const [];
+  List<Widget> _content() {
+    List<MoneyAccount> ofKind(MoneyAccountKind kind) => [
+          for (final account in _controller.accounts)
+            if (account.kind == kind) account,
+        ];
+
     return [
-      const SizedBox(height: 24),
-      SectionTitle(title),
-      for (final account in accounts) ...[
-        const SizedBox(height: 12),
-        MoneyAccountTile(
-          account: account,
-          onTap: () => _openActions(account),
-          onCopy: () => _copyNumber(account),
+      SectionTitle(
+        'Банковские карты',
+        trailing: TextButton(
+          onPressed: () => _openForm(MoneyAccountKind.card),
+          child: const Text('+ Добавить'),
         ),
+      ),
+      const SizedBox(height: 4),
+      for (final card in ofKind(MoneyAccountKind.card)) ...[
+        BankCard(
+          account: card,
+          onTap: () => _openActions(card),
+          onCopy: () => _copyNumber(card),
+        ),
+        const SizedBox(height: 10),
       ],
+      const SizedBox(height: 2),
+      for (final MapEntry(key: kind, value: title) in _lists.entries)
+        if (ofKind(kind) case final accounts when accounts.isNotEmpty) ...[
+          AccountListCard(
+            title: title,
+            accounts: accounts,
+            onTap: _openActions,
+          ),
+          const SizedBox(height: 12),
+        ],
     ];
   }
 }

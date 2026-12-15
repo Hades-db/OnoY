@@ -16,6 +16,7 @@ import 'features/profile/presentation/profile_screen.dart';
 import 'features/qr_scanner/domain/payment_qr.dart';
 import 'features/qr_scanner/presentation/qr_result_screen.dart';
 import 'features/qr_scanner/presentation/qr_scanner_screen.dart';
+import 'features/reminders/presentation/reminder_controller.dart';
 import 'shared/widgets/inline_error.dart';
 import 'shared/widgets/onoy_logo.dart';
 
@@ -30,6 +31,7 @@ class OnoYApp extends StatefulWidget {
 
 class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
   final _lock = LockController();
+  final _reminders = ReminderController();
 
   var _navigatorKey = GlobalKey<NavigatorState>();
   int _resetCount = 0;
@@ -47,12 +49,14 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
     _lock
       ..addListener(_onLockChanged)
       ..load();
+    _reminders.sync();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _lock.dispose();
+    _reminders.dispose();
     super.dispose();
   }
 
@@ -61,8 +65,11 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.hidden || AppLifecycleState.paused:
         _lock.onBackground();
+        _reminders.sync();
       case AppLifecycleState.resumed:
         _lock.onForeground();
+        // В настройках телефона могли разрешить или запретить уведомления.
+        _reminders.sync();
       // inactive приходит и от окна биометрии, это не уход из приложения.
       case AppLifecycleState.inactive || AppLifecycleState.detached:
         break;
@@ -76,8 +83,9 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
         _navigatorKey = GlobalKey<NavigatorState>();
         _lockRoute = null;
         _wasOpened = false;
-        // Вместе с базой стёрлась и выбранная тема.
+        // Вместе с базой стёрлись тема и напоминания.
         widget.theme.load();
+        _reminders.sync();
       }
       if (_lock.stage == LockStage.open) _wasOpened = true;
     });
@@ -107,7 +115,13 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
   }
 
   Widget _buildHome() {
-    if (_wasOpened) return _MainNavigation(lock: _lock, theme: widget.theme);
+    if (_wasOpened) {
+      return _MainNavigation(
+        lock: _lock,
+        theme: widget.theme,
+        reminders: _reminders,
+      );
+    }
     return switch (_lock.stage) {
       LockStage.loading || LockStage.open => const Scaffold(),
       LockStage.failed => _LockFailedScreen(controller: _lock),
@@ -182,10 +196,15 @@ class _LockFailedScreen extends StatelessWidget {
 }
 
 class _MainNavigation extends StatefulWidget {
-  const _MainNavigation({required this.lock, required this.theme});
+  const _MainNavigation({
+    required this.lock,
+    required this.theme,
+    required this.reminders,
+  });
 
   final LockController lock;
   final ThemeController theme;
+  final ReminderController reminders;
 
   @override
   State<_MainNavigation> createState() => _MainNavigationState();
@@ -200,7 +219,11 @@ class _MainNavigationState extends State<_MainNavigation> {
   int _selectedIndex = _homeTab;
 
   late final _screens = [
-    ProfileScreen(lock: widget.lock, theme: widget.theme),
+    ProfileScreen(
+      lock: widget.lock,
+      theme: widget.theme,
+      reminders: widget.reminders,
+    ),
     HomeHubScreen(
       accounts: _accounts,
       onOpenAccounts: () => setState(() => _selectedIndex = _accountsTab),

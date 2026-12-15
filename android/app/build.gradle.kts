@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "kg.onoy"
-    compileSdk = flutter.compileSdkVersion
+    // Этого требует flutter_local_notifications.
+    compileSdk = 37
     // Закреплена установленная версия: sdkmanager.bat не может докачать другую,
     // если в пути к Android SDK есть скобки.
     ndkVersion = "30.0.16248370"
@@ -14,6 +15,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Нужно flutter_local_notifications для старых версий Android.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -48,4 +51,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -1,27 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
 
 import '../database/app_database.dart';
+import '../database/settings_repository.dart';
 
-/// Выбранная тема. Хранится в базе, по умолчанию — как в системе.
+/// Выбранная тема. По умолчанию — как в системе.
 class ThemeController extends ValueNotifier<ThemeMode> {
   ThemeController({AppDatabase? database})
-      : _database = database ?? AppDatabase.instance,
+      : _settings = SettingsRepository(database: database),
         super(ThemeMode.system);
 
   static const _key = 'theme_mode';
 
-  final AppDatabase _database;
+  final SettingsRepository _settings;
 
   Future<void> load() async {
     try {
-      final database = await _database.database;
-      final rows = await database.query(
-        'settings',
-        where: 'key = ?',
-        whereArgs: [_key],
-      );
-      final name = rows.firstOrNull?['value'];
+      final name = await _settings.read(_key);
       value = ThemeMode.values.firstWhere(
         (mode) => mode.name == name,
         orElse: () => ThemeMode.system,
@@ -35,11 +29,6 @@ class ThemeController extends ValueNotifier<ThemeMode> {
 
   Future<void> select(ThemeMode mode) async {
     value = mode;
-    final database = await _database.database;
-    await database.insert(
-      'settings',
-      {'key': _key, 'value': mode.name},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _settings.write(_key, mode.name);
   }
 }
