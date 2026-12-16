@@ -4,6 +4,8 @@ import '../../../core/theme/theme_controller.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/section_title.dart';
 import '../../../shared/widgets/surface_card.dart';
+import '../../backup/presentation/restore_backup_screen.dart';
+import '../../backup/presentation/save_backup_screen.dart';
 import '../../lock/presentation/lock_controller.dart';
 import '../../lock/presentation/pin_flow_screen.dart';
 import '../../reminders/presentation/reminder_controller.dart';
@@ -15,19 +17,23 @@ class ProfileScreen extends StatelessWidget {
     required this.lock,
     required this.theme,
     required this.reminders,
+    required this.onRestored,
   });
 
   final LockController lock;
   final ThemeController theme;
   final ReminderController reminders;
 
-  void _openPinFlow(BuildContext context, PinFlow flow) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PinFlowScreen(controller: lock, flow: flow),
-      ),
-    );
+  /// Данные заменены копией, экраны нужно построить заново.
+  final VoidCallback onRestored;
+
+  void _open(BuildContext context, Widget screen) {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
   }
+
+  void _openPinFlow(BuildContext context, PinFlow flow) =>
+      _open(context, PinFlowScreen(controller: lock, flow: flow));
 
   Future<void> _setTheme(BuildContext context, ThemeMode mode) async {
     try {
@@ -103,6 +109,31 @@ class ProfileScreen extends StatelessWidget {
           const SectionTitle('Напоминания'),
           const SizedBox(height: 12),
           ReminderSettingsCard(controller: reminders),
+          const SizedBox(height: 20),
+          const SectionTitle('Резервная копия'),
+          const SizedBox(height: 12),
+          SurfaceCard(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.save_outlined),
+                  title: const Text('Сохранить копию'),
+                  subtitle: const Text('Все данные в файле под паролем'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(context, const SaveBackupScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.settings_backup_restore),
+                  title: const Text('Восстановить из копии'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(
+                    context,
+                    RestoreBackupScreen(onRestored: onRestored),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
           const SectionTitle('Оформление'),
           const SizedBox(height: 12),

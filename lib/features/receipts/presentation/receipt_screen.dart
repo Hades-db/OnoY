@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/device_files.dart';
 import '../../../shared/models/bill.dart';
 import '../../../shared/widgets/inline_error.dart';
 import '../domain/receipt_pdf.dart';
@@ -23,8 +24,6 @@ class ReceiptScreen extends StatefulWidget {
 }
 
 class _ReceiptScreenState extends State<ReceiptScreen> {
-  static const _files = MethodChannel('kg.onoy/files');
-
   Uint8List? _pdf;
   String? _error;
   bool _isBusy = false;
@@ -71,12 +70,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   }
 
   Future<String?> _save(Uint8List pdf) async {
-    final saved = await _files.invokeMethod<bool>(
-      'savePdf',
-      {'name': _fileName, 'bytes': pdf},
-    );
-    // false — пользователь сам закрыл окно выбора папки.
-    return saved == true ? 'Квитанция сохранена' : null;
+    final saved = await const DeviceFiles().savePdf(_fileName, pdf);
+    return saved ? 'Квитанция сохранена' : null;
   }
 
   Future<String?> _share(Uint8List pdf) async {

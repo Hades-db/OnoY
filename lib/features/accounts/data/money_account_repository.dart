@@ -19,7 +19,7 @@ class MoneyAccountRepository {
     return rows.map(MoneyAccount.fromMap).toList();
   }
 
-  Future<String?> readNumber(int accountId) => _secrets.read(_key(accountId));
+  Future<String?> readNumber(int accountId) => _secrets.read(numberKey(accountId));
 
   Future<void> add(MoneyAccountDraft draft) async {
     final database = await _database.database;
@@ -47,7 +47,7 @@ class MoneyAccountRepository {
   Future<void> delete(int accountId) async {
     final database = await _database.database;
     // Сначала номер: если это не удастся, запись останется и можно повторить.
-    await _secrets.delete(_key(accountId));
+    await _secrets.delete(numberKey(accountId));
     await database.delete(
       'money_accounts',
       where: 'id = ?',
@@ -56,10 +56,10 @@ class MoneyAccountRepository {
   }
 
   Future<void> _saveNumber(int accountId, String number) => number.isEmpty
-      ? _secrets.delete(_key(accountId))
-      : _secrets.write(_key(accountId), number);
+      ? _secrets.delete(numberKey(accountId))
+      : _secrets.write(numberKey(accountId), number);
 
-  static String _key(int accountId) => 'money_account_number_$accountId';
+  static String numberKey(int accountId) => 'money_account_number_$accountId';
 
   static Map<String, Object?> _toRow(MoneyAccountDraft draft) {
     final number = draft.number;

@@ -12,27 +12,72 @@ import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import kotlin.concurrent.thread
 
 // FlutterFragmentActivity нужен для окна биометрии (local_auth).
 class MainActivity : FlutterFragmentActivity() {
     /// Файл ждёт, пока пользователь выберет папку в системном окне.
-    private var pendingPdf: Pair<ByteArray, MethodChannel.Result>? = null
+    private var pendingSave: Pair<ByteArray, MethodChannel.Result>? = null
+    private var pendingOpen: MethodChannel.Result? = null
 
     private val savePdf =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-            val (bytes, result) = pendingPdf ?: return@registerForActivityResult
-            pendingPdf = null
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), ::onSaveTo)
+
+    private val saveBackup =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), ::onSaveTo)
+
+    private val openFile =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val result = pendingOpen ?: return@registerForActivityResult
+            pendingOpen = null
             if (uri == null) {
-                result.success(false)
+                result.success(null)
                 return@registerForActivityResult
             }
-            try {
-                contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
-                result.success(true)
-            } catch (error: Exception) {
-                result.error("save_failed", error.message, null)
+            inBackground(result, "open_failed") {
+                contentResolver.openInputStream(uri)!!.use { it.readAtMost(MAX_FILE_SIZE) }
             }
         }
+
+    private fun onSaveTo(uri: Uri?) {
+        val (bytes, result) = pendingSave ?: return
+        pendingSave = null
+        if (uri == null) {
+            result.success(false)
+            return
+        }
+        inBackground(result, "save_failed") {
+            // "wt": без обрезки от более длинного старого файла остался бы хвост.
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+            true
+        }
+    }
+
+    /// Файл может лежать в облаке, поэтому в главном потоке его не трогаем.
+    private fun inBackground(result: MethodChannel.Result, errorCode: String, action: () -> Any) {
+        thread {
+            try {
+                val value = action()
+                runOnUiThread { result.success(value) }
+            } catch (error: Exception) {
+                runOnUiThread { result.error(errorCode, error.message, null) }
+            }
+        }
+    }
+
+    private fun InputStream.readAtMost(limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) return output.toByteArray()
+            output.write(buffer, 0, count)
+            if (output.size() > limit) throw IOException("файл слишком большой")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,11 +100,19 @@ class MainActivity : FlutterFragmentActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kg.onoy/files")
             .setMethodCallHandler { call, result ->
-                if (call.method == "savePdf" && pendingPdf == null) {
-                    pendingPdf = call.argument<ByteArray>("bytes")!! to result
-                    savePdf.launch(call.argument<String>("name")!!)
-                } else {
-                    result.notImplemented()
+                val isFree = pendingSave == null && pendingOpen == null
+                when {
+                    !isFree -> result.error("busy", "Другой файл ещё не выбран", null)
+                    call.method == "savePdf" || call.method == "saveBackup" -> {
+                        pendingSave = call.argument<ByteArray>("bytes")!! to result
+                        val launcher = if (call.method == "savePdf") savePdf else saveBackup
+                        launcher.launch(call.argument<String>("name")!!)
+                    }
+                    call.method == "open" -> {
+                        pendingOpen = result
+                        openFile.launch(arrayOf("*/*"))
+                    }
+                    else -> result.notImplemented()
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kg.onoy/settings")
@@ -81,5 +134,10 @@ class MainActivity : FlutterFragmentActivity() {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+    }
+
+    private companion object {
+        /// Копия занимает килобайты: больше бывает, только если выбран чужой файл.
+        const val MAX_FILE_SIZE = 20 * 1024 * 1024
     }
 }

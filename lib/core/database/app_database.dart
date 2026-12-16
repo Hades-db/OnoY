@@ -4,6 +4,8 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase({this.fileName = 'onoy.db'});
 
+  static const version = 4;
+
   static final AppDatabase instance = AppDatabase();
 
   final String fileName;
@@ -37,7 +39,7 @@ class AppDatabase {
 
     return openDatabase(
       databasePath,
-      version: 4,
+      version: version,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },

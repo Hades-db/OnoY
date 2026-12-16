@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Граф знаний graphify: пересобирается командой /graphify
+/graphify-out/
+
+# Резервные копии приложения: репозиторий публичный.
+*.onoy

@@ -36,6 +36,9 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
   var _navigatorKey = GlobalKey<NavigatorState>();
   int _resetCount = 0;
 
+  /// Растёт после восстановления копии, чтобы экраны прочитали данные заново.
+  int _dataVersion = 0;
+
   /// До первого входа экраны с данными не строятся вообще.
   bool _wasOpened = false;
 
@@ -102,6 +105,13 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
     }
   }
 
+  void _onRestored() {
+    setState(() => _dataVersion++);
+    // Тема и напоминания тоже пришли из копии.
+    widget.theme.load();
+    _reminders.sync();
+  }
+
   Future<void> _showLock(NavigatorState navigator) async {
     final route = PageRouteBuilder<void>(
       transitionDuration: Duration.zero,
@@ -117,9 +127,11 @@ class _OnoYAppState extends State<OnoYApp> with WidgetsBindingObserver {
   Widget _buildHome() {
     if (_wasOpened) {
       return _MainNavigation(
+        key: ValueKey(_dataVersion),
         lock: _lock,
         theme: widget.theme,
         reminders: _reminders,
+        onRestored: _onRestored,
       );
     }
     return switch (_lock.stage) {
@@ -197,14 +209,17 @@ class _LockFailedScreen extends StatelessWidget {
 
 class _MainNavigation extends StatefulWidget {
   const _MainNavigation({
+    super.key,
     required this.lock,
     required this.theme,
     required this.reminders,
+    required this.onRestored,
   });
 
   final LockController lock;
   final ThemeController theme;
   final ReminderController reminders;
+  final VoidCallback onRestored;
 
   @override
   State<_MainNavigation> createState() => _MainNavigationState();
@@ -223,6 +238,7 @@ class _MainNavigationState extends State<_MainNavigation> {
       lock: widget.lock,
       theme: widget.theme,
       reminders: widget.reminders,
+      onRestored: widget.onRestored,
     ),
     HomeHubScreen(
       accounts: _accounts,
