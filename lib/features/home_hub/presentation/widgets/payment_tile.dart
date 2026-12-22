@@ -26,7 +26,7 @@ class PaymentTile extends StatelessWidget {
           spacing: 12,
           children: [
             Text(
-              payment.type.label,
+              payment.name,
               style: TextStyle(
                 color: context.colors.textPrimary,
                 fontSize: 15,
@@ -44,7 +44,7 @@ class PaymentTile extends StatelessWidget {
           ],
         ),
         subtitle: Text(
-          '${formatPeriod(payment.period)} · ${payment.propertyName}\n'
+          '${payment.periodLabel} · ${payment.propertyName}\n'
           'Оплачено ${formatDate(payment.paidAt!)}',
           style: TextStyle(color: context.colors.textSecondary),
         ),

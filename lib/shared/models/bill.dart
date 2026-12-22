@@ -1,6 +1,7 @@
+import '../../core/utils/formatters.dart';
 import 'utility_account.dart';
 
-/// Начисление за услугу. Оплаченное начисление — запись истории платежей.
+/// Начисление за услугу или налог. Оплаченное — запись истории платежей.
 class Bill {
   const Bill({
     required this.id,
@@ -13,6 +14,8 @@ class Bill {
     required this.accountNumber,
     required this.amount,
     required this.period,
+    this.title = '',
+    this.dueDate,
     this.paidAt,
   });
 
@@ -25,17 +28,39 @@ class Bill {
   final String provider;
   final String accountNumber;
 
+  /// Своё название услуги; пусто — обычное.
+  final String title;
+
   /// Сумма в тыйынах, чтобы не терять точность на дробных числах.
   final int amount;
 
-  /// Первый день месяца, за который выставлено начисление.
+  /// Первый день месяца или года, за который выставлено начисление.
   final DateTime period;
+
+  /// Последний день оплаты; null, если срок не указан.
+  final DateTime? dueDate;
   final DateTime? paidAt;
 
   bool get isPaid => paidAt != null;
 
+  String get name => title.isEmpty ? type.label : title;
+
+  String get periodLabel =>
+      type.isYearly ? '${period.year} год' : formatPeriod(period);
+
+  /// В сам день срока оплатить ещё не поздно.
+  bool isOverdue(DateTime now) {
+    final due = dueDate;
+    return !isPaid &&
+        due != null &&
+        DateTime(due.year, due.month, due.day + 1).compareTo(now) <= 0;
+  }
+
   factory Bill.fromMap(Map<String, Object?> map) {
-    final paidAt = map['paid_at'] as String?;
+    DateTime? date(String column) => switch (map[column] as String?) {
+          final text? => DateTime.parse(text),
+          null => null,
+        };
     return Bill(
       id: map['id'] as int,
       accountId: map['utility_account_id'] as int,
@@ -45,9 +70,11 @@ class Bill {
       type: UtilityType.values.byName(map['service_type'] as String),
       provider: map['provider'] as String,
       accountNumber: map['account_number'] as String,
+      title: map['title'] as String,
       amount: map['amount'] as int,
       period: DateTime.parse(map['period'] as String),
-      paidAt: paidAt == null ? null : DateTime.parse(paidAt),
+      dueDate: date('due_date'),
+      paidAt: date('paid_at'),
     );
   }
 }

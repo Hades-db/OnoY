@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show DateUtils;
+
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/bill.dart';
 import '../../../shared/models/utility_account.dart';
@@ -13,6 +15,9 @@ class ReminderSettings {
 
   /// Чтобы выбранный день был в каждом месяце, включая февраль.
   static const maxDay = 28;
+
+  /// За сколько дней предупреждать о сроке оплаты.
+  static const daysBeforeDue = 3;
 
   /// Напоминать о неоплаченных счетах.
   final bool bills;
@@ -103,7 +108,47 @@ List<PlannedReminder> planReminders({
       );
     }
   }
+
+  if (settings.bills) plan.addAll(_deadlines(now, settings, unpaid));
   return plan;
+}
+
+/// За [ReminderSettings.daysBeforeDue] дней до срока, а если они уже прошли —
+/// в последний день.
+Iterable<PlannedReminder> _deadlines(
+  DateTime now,
+  ReminderSettings settings,
+  List<Bill> unpaid,
+) sync* {
+  final byDate = <DateTime, List<Bill>>{};
+  for (final bill in unpaid) {
+    if (bill.dueDate case final due?) {
+      byDate.putIfAbsent(DateUtils.dateOnly(due), () => []).add(bill);
+    }
+  }
+  var id = 300;
+  for (final due in byDate.keys.toList()..sort()) {
+    DateTime before(int days) => DateTime(
+          due.year,
+          due.month,
+          due.day - days,
+          settings.hour,
+          settings.minute,
+        );
+    final at = [before(ReminderSettings.daysBeforeDue), before(0)]
+        .where((time) => time.isAfter(now))
+        .firstOrNull;
+    if (at == null) continue;
+    final bills = byDate[due]!;
+    final total = bills.fold(0, (sum, bill) => sum + bill.amount);
+    yield PlannedReminder(
+      id: id++,
+      at: at,
+      title: 'Оплатить до ${formatDate(due)}',
+      body: '${{for (final bill in bills) bill.name}.join(', ')} — '
+          'всего ${formatMoney(total)}',
+    );
+  }
 }
 
 List<DateTime> _dates(DateTime now, ReminderSettings settings, int count) {

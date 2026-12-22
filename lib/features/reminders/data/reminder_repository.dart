@@ -42,6 +42,7 @@ class ReminderRepository {
       SELECT a.service_type, MAX(r.taken_at) AS last_reading
       FROM utility_accounts a
       LEFT JOIN meter_readings r ON r.utility_account_id = a.id
+      WHERE a.has_meter = 1
       GROUP BY a.id
     ''');
     return [

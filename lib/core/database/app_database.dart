@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase({this.fileName = 'onoy.db'});
 
-  static const version = 4;
+  static const version = 5;
 
   static final AppDatabase instance = AppDatabase();
 
@@ -40,7 +40,12 @@ class AppDatabase {
     return openDatabase(
       databasePath,
       version: version,
+      // Во время обновления внешние ключи выключены: иначе замена таблицы
+      // utility_accounts удалила бы вслед за ней начисления и показания.
       onConfigure: (database) async {
+        await database.execute('PRAGMA foreign_keys = OFF');
+      },
+      onOpen: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: (database, version) async {
@@ -52,18 +57,7 @@ class AppDatabase {
             created_at TEXT NOT NULL
           )
         ''');
-        await database.execute('''
-          CREATE TABLE utility_accounts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            property_id INTEGER NOT NULL,
-            service_type TEXT NOT NULL,
-            provider TEXT NOT NULL,
-            account_number TEXT NOT NULL,
-            UNIQUE (property_id, service_type),
-            FOREIGN KEY (property_id) REFERENCES properties (id)
-              ON DELETE CASCADE
-          )
-        ''');
+        await _createUtilityAccountsTable(database, 'utility_accounts');
         await _createBillingTables(database);
         await _createMoneyAccountsTable(database);
         await _createSettingsTable(database);
@@ -72,8 +66,58 @@ class AppDatabase {
         if (oldVersion < 2) await _createBillingTables(database);
         if (oldVersion < 3) await _createMoneyAccountsTable(database);
         if (oldVersion < 4) await _createSettingsTable(database);
+        if (oldVersion < 5) await _upgradeUtilityAccounts(database, oldVersion);
       },
     );
+  }
+
+  static Future<void> _createUtilityAccountsTable(
+    Database database,
+    String name,
+  ) async {
+    // Новые столбцы необязательны, чтобы подходили и копии из старых версий.
+    // Тариф — в долях сома, см. Tariff. fixed_next — месяц, за который ещё не
+    // создано постоянное начисление.
+    await database.execute('''
+      CREATE TABLE $name (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        property_id INTEGER NOT NULL,
+        service_type TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        account_number TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        has_meter INTEGER NOT NULL DEFAULT 1,
+        tariff INTEGER,
+        tariff_limit REAL,
+        tariff_over INTEGER,
+        fixed_amount INTEGER,
+        fixed_next TEXT,
+        FOREIGN KEY (property_id) REFERENCES properties (id)
+          ON DELETE CASCADE
+      )
+    ''');
+  }
+
+  /// Версия 5: сроки оплаты, тарифы и несколько счетов одной услуги. Условие
+  /// UNIQUE из SQLite не убрать, поэтому таблица создаётся заново.
+  static Future<void> _upgradeUtilityAccounts(
+    Database database,
+    int oldVersion,
+  ) async {
+    await _createUtilityAccountsTable(database, 'utility_accounts_new');
+    const columns = 'id, property_id, service_type, provider, account_number';
+    await database.execute(
+      'INSERT INTO utility_accounts_new ($columns) '
+      'SELECT $columns FROM utility_accounts',
+    );
+    await database.execute('DROP TABLE utility_accounts');
+    await database.execute(
+      'ALTER TABLE utility_accounts_new RENAME TO utility_accounts',
+    );
+    // В базе версии 1 таблицу начислений только что создали уже со сроком.
+    if (oldVersion >= 2) {
+      await database.execute('ALTER TABLE bills ADD COLUMN due_date TEXT');
+    }
   }
 
   static Future<void> _createBillingTables(Database database) async {
@@ -84,6 +128,7 @@ class AppDatabase {
         utility_account_id INTEGER NOT NULL,
         amount INTEGER NOT NULL CHECK (amount > 0),
         period TEXT NOT NULL,
+        due_date TEXT,
         created_at TEXT NOT NULL,
         paid_at TEXT,
         FOREIGN KEY (utility_account_id) REFERENCES utility_accounts (id)

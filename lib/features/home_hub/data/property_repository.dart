@@ -55,7 +55,7 @@ class PropertyRepository {
       'utility_accounts',
       where: 'property_id = ?',
       whereArgs: [propertyId],
-      orderBy: 'service_type',
+      orderBy: 'id',
     );
     return rows.map(UtilityAccount.fromMap).toList();
   }
@@ -67,29 +67,51 @@ class PropertyRepository {
             (property, account),
       ];
 
-  Future<void> saveUtilityAccount({
-    required int propertyId,
-    required UtilityType type,
-    required String provider,
-    required String accountNumber,
-  }) async {
+  Future<int> addUtilityAccount(
+    int propertyId,
+    UtilityAccountDraft draft,
+  ) async {
     final database = await _database.database;
-    final details = {'provider': provider, 'account_number': accountNumber};
-
-    // Не REPLACE: он удаляет строку, а вместе с ней начисления и показания.
-    await database.transaction((transaction) async {
-      final updated = await transaction.update(
-        'utility_accounts',
-        details,
-        where: 'property_id = ? AND service_type = ?',
-        whereArgs: [propertyId, type.name],
-      );
-      if (updated > 0) return;
-      await transaction.insert('utility_accounts', {
-        'property_id': propertyId,
-        'service_type': type.name,
-        ...details,
-      });
+    return database.insert('utility_accounts', {
+      'property_id': propertyId,
+      ...draft.toMap(),
+      'fixed_next': draft.fixedAmount == null ? null : _thisMonth(),
     });
+  }
+
+  /// Начисления и показания услуги остаются на месте.
+  Future<void> updateUtilityAccount(int id, UtilityAccountDraft draft) async {
+    final database = await _database.database;
+    await database.transaction((transaction) async {
+      final rows = await transaction.query(
+        'utility_accounts',
+        columns: ['fixed_next'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await transaction.update(
+        'utility_accounts',
+        {
+          ...draft.toMap(),
+          // Если сумму только поправили, уже созданный месяц не повторяется.
+          'fixed_next': draft.fixedAmount == null
+              ? null
+              : rows.firstOrNull?['fixed_next'] ?? _thisMonth(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+  }
+
+  /// Вместе с услугой база удаляет её начисления и показания.
+  Future<void> deleteUtilityAccount(int id) async {
+    final database = await _database.database;
+    await database.delete('utility_accounts', where: 'id = ?', whereArgs: [id]);
+  }
+
+  static String _thisMonth() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month).toIso8601String();
   }
 }

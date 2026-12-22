@@ -27,6 +27,14 @@ class UtilityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = this.account;
     final status = account == null ? null : statusOf(bills);
+    final now = DateTime.now();
+    final isOverdue = bills.any((bill) => bill.isOverdue(now));
+    final details = [
+      if (account != null) ...[
+        if (account.provider.isNotEmpty) account.provider,
+        if (account.accountNumber.isNotEmpty) account.maskedNumber,
+      ],
+    ].join(' · ');
     final (amount, amountColor) = switch (status) {
       null => ('Подключить', context.colors.primary),
       BillStatus.noBills => ('Нет начислений', context.colors.textSecondary),
@@ -55,7 +63,7 @@ class UtilityCard extends StatelessWidget {
                       alignment: Alignment.topRight,
                       child: switch (status) {
                         BillStatus.due => _Badge(
-                            'Долг',
+                            isOverdue ? 'Просрочено' : 'Долг',
                             color: context.colors.due,
                             background: context.colors.dueSoft,
                           ),
@@ -72,8 +80,8 @@ class UtilityCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                type.label,
-                maxLines: 1,
+                account?.name ?? type.label,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: context.colors.textPrimary,
@@ -83,9 +91,7 @@ class UtilityCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                account == null
-                    ? 'Счёт не привязан'
-                    : '${account.provider} · ${account.maskedNumber}',
+                account == null ? 'Счёт не привязан' : details,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

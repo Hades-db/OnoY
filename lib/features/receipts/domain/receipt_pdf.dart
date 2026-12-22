@@ -9,7 +9,11 @@ import '../../../shared/models/bill.dart';
 /// «OnoY Электричество 2026-12 №15.pdf»
 String receiptFileName(Bill bill) {
   final month = bill.period.month.toString().padLeft(2, '0');
-  return 'OnoY ${bill.type.label} ${bill.period.year}-$month №${bill.id}.pdf';
+  final period =
+      bill.type.isYearly ? '${bill.period.year}' : '${bill.period.year}-$month';
+  // Своё название вводит человек, а в имени файла разрешены не все символы.
+  final name = bill.name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ');
+  return 'OnoY $name $period №${bill.id}.pdf';
 }
 
 /// Квитанция об оплаченном начислении. Шрифты передаются снаружи: встроенные
@@ -86,10 +90,11 @@ Future<Uint8List> buildReceiptPdf(
             ),
           ),
           pw.SizedBox(height: 14),
-          row('Услуга', bill.type.label),
-          row('Поставщик', bill.provider),
-          row('Лицевой счёт', bill.accountNumber),
-          row('Период', formatPeriod(bill.period)),
+          row(bill.type.isTax ? 'Налог' : 'Услуга', bill.name),
+          if (bill.provider.isNotEmpty) row('Поставщик', bill.provider),
+          if (bill.accountNumber.isNotEmpty)
+            row('Лицевой счёт', bill.accountNumber),
+          row('Период', bill.periodLabel),
           row('Объект', bill.propertyName),
           if (bill.propertyAddress.isNotEmpty)
             row('Адрес', bill.propertyAddress),

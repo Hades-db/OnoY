@@ -109,12 +109,13 @@ void main() {
 
     Future<void> fill() async {
       final home = await properties.addProperty(name: 'Квартира', address: '');
-      await properties.saveUtilityAccount(
-        propertyId: home,
-        type: UtilityType.electricity,
-        provider: 'Поставщик',
-        accountNumber: '12345678',
-      );
+      await properties.addUtilityAccount(
+          home,
+          UtilityAccountDraft(
+            type: UtilityType.electricity,
+            provider: 'Поставщик',
+            accountNumber: '12345678',
+          ));
       final account = (await properties.getUtilityAccounts(home)).single;
       await billing.addBill(
         accountId: account.id,
@@ -170,6 +171,32 @@ void main() {
         if (table == 'money_accounts') continue;
         expect(again.tables[table], saved.tables[table], reason: table);
       }
+    });
+
+    test('копия из версии без сроков и тарифов восстанавливается', () async {
+      await fill();
+      final json = jsonDecode((await backups.read()).encode()) as Map
+        ..['database'] = 4;
+      final tables = json['tables'] as Map;
+      for (final row in tables['utility_accounts'] as List) {
+        (row as Map).removeWhere(
+          (key, _) => !const {
+            'id',
+            'property_id',
+            'service_type',
+            'provider',
+            'account_number',
+          }.contains(key),
+        );
+      }
+      for (final row in tables['bills'] as List) {
+        (row as Map).remove('due_date');
+      }
+      await backups.restore(BackupData.decode(jsonEncode(json)));
+      final home = (await properties.getProperties()).single;
+      final account = (await properties.getUtilityAccounts(home.id)).single;
+      expect((account.name, account.hasMeter), ('Электричество', true));
+      expect((await billing.getBills()).single.amount, 125050);
     });
 
     test('сорвавшееся восстановление ничего не меняет', () async {

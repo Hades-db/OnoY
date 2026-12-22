@@ -21,8 +21,17 @@ class UtilityIcon extends StatelessWidget {
           switch (type) {
             UtilityType.electricity => Icons.bolt_outlined,
             UtilityType.gas => Icons.local_fire_department_outlined,
+            UtilityType.coldWater => Icons.water_drop_outlined,
+            UtilityType.hotWater => Icons.hot_tub_outlined,
+            UtilityType.heating => Icons.thermostat_outlined,
             UtilityType.waste => Icons.delete_outline,
             UtilityType.internet => Icons.wifi_outlined,
+            UtilityType.maintenance => Icons.apartment_outlined,
+            UtilityType.combined => Icons.receipt_long_outlined,
+            UtilityType.other => Icons.miscellaneous_services_outlined,
+            UtilityType.propertyTax => Icons.account_balance_outlined,
+            UtilityType.landTax => Icons.landscape_outlined,
+            UtilityType.vehicleTax => Icons.directions_car_outlined,
           },
           color: context.colors.primary),
     );

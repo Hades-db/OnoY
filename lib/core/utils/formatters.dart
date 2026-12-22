@@ -1,4 +1,5 @@
 import '../../shared/models/currency.dart';
+import '../../shared/models/tariff.dart';
 
 const _months = [
   'Январь',
@@ -71,3 +72,40 @@ String formatDate(DateTime date) {
   String two(int value) => value.toString().padLeft(2, '0');
   return '${two(date.day)}.${two(date.month)}.${date.year}';
 }
+
+/// Тариф «1,64» → 16400 долей сома; null, если это не положительное число.
+int? parsePrice(String input) {
+  final text = input.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.');
+  final match = RegExp(r'^(\d{1,6})(?:\.(\d{1,4}))?$').firstMatch(text);
+  if (match == null) return null;
+  final price = int.parse(match[1]! + (match[2] ?? '').padRight(4, '0'));
+  return price == 0 ? null : price;
+}
+
+/// 16400 → «1,64», 172365 → «17,2365».
+String formatPrice(int price) {
+  final fraction = (price % Tariff.scale).toString().padLeft(4, '0');
+  final text = '${price ~/ Tariff.scale},$fraction';
+  return text.replaceFirst(RegExp(r',?0+$'), '', text.indexOf(','));
+}
+
+/// «1 счёт», «3 счёта», «5 счетов».
+String formatCount(int count, String one, String few, String many) {
+  final tens = count % 100;
+  final units = count % 10;
+  final word = tens >= 11 && tens <= 14
+      ? many
+      : switch (units) {
+          1 => one,
+          2 || 3 || 4 => few,
+          _ => many,
+        };
+  return '$count $word';
+}
+
+const _shortMonths = [
+  'янв', 'фев', 'мар', 'апр', 'май', 'июн', //
+  'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+];
+
+String shortMonth(int month) => _shortMonths[month - 1];

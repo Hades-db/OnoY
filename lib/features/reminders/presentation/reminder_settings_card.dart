@@ -103,7 +103,10 @@ class ReminderSettingsCard extends StatelessWidget {
               SwitchListTile(
                 secondary: const Icon(Icons.notifications_outlined),
                 title: const Text('Об оплате счетов'),
-                subtitle: const Text('Только если есть неоплаченные'),
+                subtitle: const Text(
+                  'Раз в месяц, если есть неоплаченные, '
+                  'и за 3 дня до срока',
+                ),
                 value: settings.bills,
                 onChanged: (value) =>
                     _update(context, settings.copyWith(bills: value)),

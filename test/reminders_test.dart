@@ -28,7 +28,9 @@ class _FakeNotifications implements NotificationGateway {
       scheduled = reminders;
 }
 
-Bill _bill(UtilityType type, int amount, {DateTime? paidAt}) => Bill(
+Bill _bill(UtilityType type, int amount,
+        {DateTime? paidAt, DateTime? dueDate}) =>
+    Bill(
       id: 1,
       accountId: 1,
       propertyId: 1,
@@ -39,6 +41,7 @@ Bill _bill(UtilityType type, int amount, {DateTime? paidAt}) => Bill(
       accountNumber: '1',
       amount: amount,
       period: DateTime(2026, 12),
+      dueDate: dueDate,
       paidAt: paidAt,
     );
 
@@ -116,6 +119,36 @@ void main() {
         hasLength(3),
       );
     });
+
+    test('о сроке — за три дня, а позже в последний день', () {
+      List<PlannedReminder> deadlines(DateTime now) => plan(
+            now,
+            bills: [
+              _bill(UtilityType.gas, 100, dueDate: DateTime(2026, 12, 25)),
+              _bill(UtilityType.waste, 50, dueDate: DateTime(2026, 12, 25)),
+              _bill(UtilityType.landTax, 5, dueDate: DateTime(2027, 9)),
+              _bill(
+                UtilityType.internet,
+                7,
+                dueDate: DateTime(2026, 12, 25),
+                paidAt: now,
+              ),
+            ],
+          ).where((reminder) => reminder.id >= 300).toList();
+
+      final early = deadlines(DateTime(2026, 12, 1));
+      expect(early.map((r) => r.at), [
+        DateTime(2026, 12, 22, 10),
+        DateTime(2027, 8, 29, 10),
+      ]);
+      expect(early.first.title, 'Оплатить до 25.12.2026');
+      expect(early.first.body, 'Газ, Вывоз мусора — всего 1,50\u00A0сом');
+      expect(
+        deadlines(DateTime(2026, 12, 23)).first.at,
+        DateTime(2026, 12, 25, 10),
+      );
+      expect(deadlines(DateTime(2026, 12, 25, 11)), hasLength(1));
+    });
   });
 
   group('контроллер', () {
@@ -161,12 +194,13 @@ void main() {
       final billing = BillingRepository(database: database);
       final home = await properties.addProperty(name: 'Дом', address: '');
       for (final type in [UtilityType.gas, UtilityType.internet]) {
-        await properties.saveUtilityAccount(
-          propertyId: home,
-          type: type,
-          provider: 'Поставщик',
-          accountNumber: '1',
-        );
+        await properties.addUtilityAccount(
+            home,
+            UtilityAccountDraft(
+              type: type,
+              provider: 'Поставщик',
+              accountNumber: '1',
+            ));
       }
       final gas = (await properties.getUtilityAccounts(home))
           .singleWhere((account) => account.type == UtilityType.gas);

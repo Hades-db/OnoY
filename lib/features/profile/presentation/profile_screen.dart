@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/app_version.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/section_title.dart';
@@ -28,8 +29,7 @@ class ProfileScreen extends StatelessWidget {
   final VoidCallback onRestored;
 
   void _open(BuildContext context, Widget screen) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   void _openPinFlow(BuildContext context, PinFlow flow) =>
@@ -166,10 +166,27 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          const SectionTitle('О приложении'),
+          const SizedBox(height: 12),
           const InfoCard(
-            icon: Icons.person_outline,
-            title: 'Скоро здесь появится больше',
-            message: 'Личные данные и поддержка.',
+            icon: Icons.shield_outlined,
+            title: 'Данные только у вас',
+            message: 'Счета, показания и суммы хранятся только на этом '
+                'телефоне. Перед его сменой сохраните резервную копию.',
+          ),
+          const SizedBox(height: 10),
+          SurfaceCard(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Версия $appVersion'),
+              subtitle: const Text('Лицензии использованных библиотек'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'OnoY',
+                applicationVersion: appVersion,
+              ),
+            ),
           ),
         ],
       ),

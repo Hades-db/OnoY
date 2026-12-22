@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/sensitive_clipboard.dart';
+import '../../../shared/models/bill.dart';
 import '../../../shared/models/property.dart';
 import '../../../shared/models/utility_account.dart';
 import '../../../shared/widgets/info_card.dart';
@@ -48,9 +49,21 @@ class _QrResultScreenState extends State<QrResultScreen> {
   }
 
   Future<void> _addBill(UtilityAccount account) async {
+    var existing = const <Bill>[];
+    try {
+      existing = await _billing.getBills(accountId: account.id);
+    } catch (_) {
+      // Без прежних начислений не будет только подсказок. Если база
+      // недоступна, об этом скажет сохранение.
+    }
+    if (!mounted) return;
     final draft = await showDialog<BillDraft>(
       context: context,
-      builder: (_) => BillDialog(initialAmount: _amount),
+      builder: (_) => BillDialog(
+        type: account.type,
+        existing: existing,
+        initialAmount: _amount,
+      ),
     );
     if (draft == null) return;
     try {
@@ -58,6 +71,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
         accountId: account.id,
         amount: draft.amount,
         period: draft.period,
+        dueDate: draft.dueDate,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
@@ -98,7 +112,7 @@ class _QrResultScreenState extends State<QrResultScreen> {
               const InfoCard(
                 icon: Icons.link_off,
                 title: 'Нет подключённых услуг',
-                message: 'Подключите лицевой счёт на главном экране, чтобы '
+                message: 'Подключите услугу на вкладке «Мой дом», чтобы '
                     'добавлять начисления.',
               ),
             for (final (property, account) in widget.accounts) ...[
@@ -106,9 +120,12 @@ class _QrResultScreenState extends State<QrResultScreen> {
                 child: ListTile(
                   onTap: () => _addBill(account),
                   leading: UtilityIcon(type: account.type),
-                  title: Text(account.type.label),
+                  title: Text(account.name),
                   subtitle: Text(
-                    '${property.name} · ${account.provider}',
+                    [
+                      property.name,
+                      if (account.provider.isNotEmpty) account.provider,
+                    ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

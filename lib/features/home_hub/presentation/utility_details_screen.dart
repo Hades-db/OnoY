@@ -1,40 +1,51 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/bill.dart';
 import '../../../shared/models/meter_reading.dart';
 import '../../../shared/models/utility_account.dart';
 import '../../../shared/widgets/info_card.dart';
+import '../../../shared/widgets/bar_chart.dart';
 import '../../../shared/widgets/inline_error.dart';
 import '../../../shared/widgets/surface_card.dart';
 import '../../receipts/presentation/receipt_screen.dart';
 import '../data/billing_repository.dart';
 import '../data/property_repository.dart';
 import '../domain/bill_summary.dart';
+import '../domain/meter_usage.dart';
+import 'utility_account_form_screen.dart';
+import 'widgets/account_number_button.dart';
 import 'widgets/bill_dialog.dart';
+import 'widgets/due_date_text.dart';
 import 'widgets/reading_dialog.dart';
-import 'widgets/utility_account_dialog.dart';
 
 /// Одна услуга: начисления, их оплата и показания счётчика.
 class UtilityDetailsScreen extends StatefulWidget {
-  const UtilityDetailsScreen({super.key, required this.account});
+  const UtilityDetailsScreen({super.key, required this.account, this.database});
 
   final UtilityAccount account;
+
+  /// Подменяется в тестах.
+  final AppDatabase? database;
 
   @override
   State<UtilityDetailsScreen> createState() => _UtilityDetailsScreenState();
 }
 
 class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
-  final _billing = BillingRepository();
-  final _properties = PropertyRepository();
+  late final _billing = BillingRepository(database: widget.database);
+  late final _properties = PropertyRepository(database: widget.database);
 
   late UtilityAccount _account = widget.account;
   List<Bill> _bills = [];
   List<MeterReading> _readings = [];
   bool _isLoading = true;
   String? _error;
+
+  /// Выбранный столбик на графике расхода.
+  int? _selectedUsage;
 
   @override
   void initState() {
@@ -50,6 +61,7 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
       setState(() {
         _bills = bills;
         _readings = readings;
+        _selectedUsage = null;
         _isLoading = false;
         _error = null;
       });
@@ -63,47 +75,60 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
   }
 
   /// Выполняет изменение в базе и перечитывает экран.
-  Future<void> _change(Future<void> Function() action) async {
+  /// false, если сохранить не удалось.
+  Future<bool> _change(Future<void> Function() action) async {
     try {
       await action();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось сохранить изменения: $error')),
       );
-      return;
+      return false;
     }
     await _load();
+    return true;
   }
 
   Future<void> _editAccount() async {
-    final draft = await showDialog<UtilityAccountDraft>(
-      context: context,
-      builder: (_) =>
-          UtilityAccountDialog(type: _account.type, account: _account),
+    final draft = await Navigator.of(context).push(
+      MaterialPageRoute<UtilityAccountDraft>(
+        builder: (_) =>
+            UtilityAccountFormScreen(type: _account.type, account: _account),
+      ),
     );
     if (draft == null) return;
     await _change(() async {
-      await _properties.saveUtilityAccount(
-        propertyId: _account.propertyId,
-        type: _account.type,
-        provider: draft.provider,
-        accountNumber: draft.accountNumber,
-      );
-      _account = UtilityAccount(
-        id: _account.id,
-        propertyId: _account.propertyId,
-        type: _account.type,
-        provider: draft.provider,
-        accountNumber: draft.accountNumber,
-      );
+      await _properties.updateUtilityAccount(_account.id, draft);
+      await _billing.createFixedBills(DateTime.now());
+      final accounts =
+          await _properties.getUtilityAccounts(_account.propertyId);
+      _account = accounts.singleWhere((account) => account.id == _account.id);
     });
   }
 
-  Future<void> _addBill() async {
+  Future<void> _deleteAccount() async {
+    final confirmed = await _confirm(
+      'Удалить «${_account.name}»?',
+      'Вместе с услугой навсегда удалятся её начисления, показания и история '
+          'платежей. Начислений: ${_bills.length}.',
+    );
+    if (!confirmed) return;
+    final deleted =
+        await _change(() => _properties.deleteUtilityAccount(_account.id));
+    if (deleted && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _addBill({int? amount, DateTime? period, String? hint}) async {
     final draft = await showDialog<BillDraft>(
       context: context,
-      builder: (_) => const BillDialog(),
+      builder: (_) => BillDialog(
+        type: _account.type,
+        existing: _bills,
+        initialAmount: amount,
+        initialPeriod: period,
+        hint: hint,
+      ),
     );
     if (draft == null) return;
     await _change(
@@ -111,41 +136,100 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
         accountId: _account.id,
         amount: draft.amount,
         period: draft.period,
+        dueDate: draft.dueDate,
       ),
     );
   }
 
-  Future<void> _addReading(String unit) async {
-    final value = await showDialog<double>(
+  Future<void> _editBill(Bill bill) async {
+    final draft = await showDialog<BillDraft>(
       context: context,
       builder: (_) =>
-          ReadingDialog(unit: unit, previous: _readings.firstOrNull?.value),
+          BillDialog(type: _account.type, bill: bill, existing: _bills),
     );
-    if (value == null) return;
+    if (draft == null) return;
     await _change(
-      () => _billing.addReading(accountId: _account.id, value: value),
+      () => _billing.updateBill(
+        bill.id,
+        amount: draft.amount,
+        period: draft.period,
+        dueDate: draft.dueDate,
+      ),
     );
   }
 
-  Future<void> _delete(String what, Future<void> Function() action) async {
+  Future<void> _editPaidAt(Bill bill) async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: bill.paidAt!.isAfter(now) ? now : bill.paidAt,
+      firstDate: DateTime(2000),
+      lastDate: now,
+      helpText: 'Дата оплаты',
+    );
+    if (date == null) return;
+    await _change(() => _billing.setPaidAt(bill.id, date));
+  }
+
+  Future<void> _addReading(String unit) async {
+    final draft = await showDialog<ReadingDraft>(
+      context: context,
+      builder: (_) => ReadingDialog(unit: unit, readings: _readings),
+    );
+    if (draft == null) return;
+    var id = 0;
+    final saved = await _change(() async {
+      id = await _billing.addReading(
+        accountId: _account.id,
+        value: draft.value,
+        takenAt: draft.takenAt,
+      );
+    });
+    if (!saved || !mounted) return;
+
+    // Есть тариф и расход — сразу предлагаем готовое начисление.
+    final tariff = _account.tariff;
+    final used = meterUsage(_readings)
+        .where((usage) => usage.reading.id == id)
+        .firstOrNull
+        ?.used;
+    if (tariff == null || used == null) return;
+    final amount = tariff.cost(used);
+    if (amount == 0) return;
+    await _addBill(
+      amount: amount,
+      period: DateTime(draft.takenAt.year, draft.takenAt.month),
+      hint: 'Расход ${formatReading(used)} $unit по вашему тарифу. '
+          'Сверьте сумму с квитанцией.',
+    );
+  }
+
+  Future<bool> _confirm(String title, String message) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Удалить $what?'),
-        content: const Text('Отменить удаление будет нельзя.'),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Отмена'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: context.colors.due),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Удалить'),
           ),
         ],
       ),
     );
-    if (confirmed == true) await _change(action);
+    return confirmed ?? false;
+  }
+
+  Future<void> _delete(String what, Future<void> Function() action) async {
+    if (await _confirm('Удалить $what?', 'Отменить удаление будет нельзя.')) {
+      await _change(action);
+    }
   }
 
   @override
@@ -153,12 +237,17 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
     final error = _error;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_account.type.label),
+        title: Text(_account.name),
         actions: [
           IconButton(
             onPressed: _editAccount,
-            tooltip: 'Изменить лицевой счёт',
+            tooltip: 'Изменить',
             icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            onPressed: _deleteAccount,
+            tooltip: 'Удалить',
+            icon: const Icon(Icons.delete_outline),
           ),
         ],
       ),
@@ -179,16 +268,16 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
   }
 
   List<Widget> _content() {
-    final unit = _account.type.meterUnit;
+    final unit = _account.meterUnit;
     return [
       _Summary(account: _account, bills: _bills),
       const SizedBox(height: 24),
-      _SectionHeader(title: 'Начисления', onAdd: _addBill),
+      _SectionHeader(title: 'Начисления', onAdd: () => _addBill()),
       if (_bills.isEmpty)
         const InfoCard(
           icon: Icons.receipt_long_outlined,
           title: 'Начислений пока нет',
-          message: 'Добавьте сумму из квитанции.',
+          message: 'Добавьте сумму из квитанции или уведомления.',
         ),
       for (final bill in _bills) ...[
         _billCard(bill),
@@ -206,11 +295,59 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
             title: 'Показаний пока нет',
             message: 'Внесите первое, чтобы видеть расход.',
           ),
+        ..._usageChart(unit),
         for (final (index, reading) in _readings.indexed) ...[
           _readingCard(reading, _readings.elementAtOrNull(index + 1), unit),
           const SizedBox(height: 10),
         ],
       ],
+    ];
+  }
+
+  List<Widget> _usageChart(String unit) {
+    final usage = meterUsage(_readings).take(12).toList().reversed.toList();
+    if (usage.length < 2) return const [];
+    final selected = usage.elementAtOrNull(_selectedUsage ?? usage.length - 1);
+    String describe(MeterUsage usage) =>
+        '${formatDate(usage.reading.takenAt)}: '
+        '${formatReading(usage.used)} $unit';
+    return [
+      SurfaceCard(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Расход между показаниями',
+                style: TextStyle(color: context.colors.textSecondary),
+              ),
+              if (selected != null)
+                Text(
+                  describe(selected),
+                  style: TextStyle(
+                    color: context.colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              const SizedBox(height: 12),
+              BarChart(
+                items: [
+                  for (final item in usage)
+                    BarChartItem(
+                      label: shortMonth(item.reading.takenAt.month),
+                      value: item.used,
+                      description: describe(item),
+                    ),
+                ],
+                selected: _selectedUsage,
+                onSelect: (index) => setState(() => _selectedUsage = index),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
     ];
   }
 
@@ -226,14 +363,22 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    formatPeriod(bill.period),
+                    bill.periodLabel,
                     style: TextStyle(color: context.colors.textSecondary),
                   ),
                 ),
                 PopupMenuButton<VoidCallback>(
                   onSelected: (action) => action(),
                   itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: () => _editBill(bill),
+                      child: const Text('Изменить'),
+                    ),
                     if (paidAt != null) ...[
+                      PopupMenuItem(
+                        value: () => _editPaidAt(bill),
+                        child: const Text('Изменить дату оплаты'),
+                      ),
                       PopupMenuItem(
                         value: () => ReceiptScreen.open(context, bill),
                         child: const Text('Квитанция PDF'),
@@ -263,18 +408,13 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            if (paidAt == null && bill.dueDate != null) DueDateText(bill: bill),
             const SizedBox(height: 8),
             if (paidAt == null)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BrandColors.amber,
-                  foregroundColor: BrandColors.onAmber,
-                ),
+              PaidButton(
                 onPressed: () => _change(
                   () => _billing.setPaidAt(bill.id, DateTime.now()),
                 ),
-                icon: const Icon(Icons.check),
-                label: const Text('Отметить оплаченным'),
               )
             else
               Text(
@@ -335,11 +475,18 @@ class _Summary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${account.provider} · л/с ${account.accountNumber}',
-          style: TextStyle(color: context.colors.textSecondary),
-        ),
-        const SizedBox(height: 8),
+        if (account.provider.isNotEmpty)
+          Text(
+            account.provider,
+            style: TextStyle(color: context.colors.textSecondary),
+          ),
+        if (account.accountNumber.isNotEmpty)
+          Transform.translate(
+            // Кнопка без фона: сдвиг ставит значок вровень с остальным текстом.
+            offset: const Offset(-12, 0),
+            child: AccountNumberButton(account.accountNumber),
+          ),
+        const SizedBox(height: 4),
         Text(
           text,
           style: Theme.of(context)

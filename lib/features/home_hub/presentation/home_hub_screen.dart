@@ -8,18 +8,24 @@ import '../../../shared/models/utility_account.dart';
 import '../../../shared/widgets/info_card.dart';
 import '../../../shared/widgets/inline_error.dart';
 import '../../../shared/widgets/section_title.dart';
+import '../../../shared/widgets/surface_card.dart';
 import '../../accounts/presentation/accounts_controller.dart';
 import '../../accounts/presentation/widgets/total_balance_card.dart';
+import '../../expenses/domain/expense_summary.dart';
+import '../../expenses/presentation/expenses_screen.dart';
 import '../data/billing_repository.dart';
 import '../data/property_repository.dart';
 import '../domain/bill_summary.dart';
+import 'due_bills_screen.dart';
 import 'payment_history_screen.dart';
+import 'utility_account_form_screen.dart';
 import 'utility_details_screen.dart';
+import 'widgets/nav_card.dart';
 import 'widgets/payment_tile.dart';
 import 'widgets/property_dialog.dart';
 import 'widgets/property_selector.dart';
-import 'widgets/utility_account_dialog.dart';
 import 'widgets/utility_card.dart';
+import 'widgets/utility_type_sheet.dart';
 
 class HomeHubScreen extends StatefulWidget {
   const HomeHubScreen({
@@ -42,6 +48,18 @@ class HomeHubScreen extends StatefulWidget {
 class _HomeHubScreenState extends State<HomeHubScreen> {
   static const _recentPaymentsCount = 3;
 
+  /// Что предложить, пока в разделе ничего не подключено.
+  static const _suggestedTypes = {
+    UtilityCategory.utilities: [
+      UtilityType.electricity,
+      UtilityType.gas,
+      UtilityType.coldWater,
+      UtilityType.waste,
+      UtilityType.internet,
+    ],
+    UtilityCategory.taxes: [UtilityType.propertyTax],
+  };
+
   final _repository = PropertyRepository();
   final _billing = BillingRepository();
 
@@ -56,6 +74,9 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
   String? _propertiesError;
   String? _accountsError;
 
+  /// Приложение могли не закрывать до следующего месяца.
+  late final AppLifecycleListener _lifecycle;
+
   Property? get _selectedProperty {
     for (final property in _properties) {
       if (property.id == _selectedPropertyId) return property;
@@ -67,18 +88,25 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
   void initState() {
     super.initState();
     widget.billsChanged.addListener(_reloadBills);
+    _lifecycle = AppLifecycleListener(onResume: _reloadBills);
     _loadProperties();
   }
 
   @override
   void dispose() {
     widget.billsChanged.removeListener(_reloadBills);
+    _lifecycle.dispose();
     super.dispose();
+  }
+
+  Future<List<Bill>> _fetchBills() async {
+    await _billing.createFixedBills(DateTime.now());
+    return _billing.getBills();
   }
 
   Future<void> _reloadBills() async {
     try {
-      final bills = await _billing.getBills();
+      final bills = await _fetchBills();
       if (mounted) setState(() => _bills = bills);
     } catch (error) {
       _showError('Не удалось обновить данные: $error');
@@ -106,7 +134,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
       final accounts = selected == null
           ? <UtilityAccount>[]
           : await _repository.getUtilityAccounts(selected.id);
-      final bills = await _billing.getBills();
+      final bills = await _fetchBills();
 
       if (!mounted) return;
       setState(() {
@@ -173,28 +201,46 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     final property = _selectedProperty;
     if (property == null) return;
 
-    final draft = await showDialog<UtilityAccountDraft>(
-      context: context,
-      builder: (context) => UtilityAccountDialog(type: type),
+    final draft = await Navigator.of(context).push(
+      MaterialPageRoute<UtilityAccountDraft>(
+        builder: (_) => UtilityAccountFormScreen(type: type),
+      ),
     );
     if (draft == null) return;
 
     try {
-      await _repository.saveUtilityAccount(
-        propertyId: property.id,
-        type: type,
-        provider: draft.provider,
-        accountNumber: draft.accountNumber,
-      );
+      await _repository.addUtilityAccount(property.id, draft);
       final accounts = await _repository.getUtilityAccounts(property.id);
+      final bills = await _fetchBills();
       if (!mounted || _selectedPropertyId != property.id) return;
       setState(() {
         _accounts = accounts;
+        _bills = bills;
         _accountsError = null;
       });
     } catch (error) {
-      _showError('Не удалось сохранить лицевой счёт: $error');
+      _showError('Не удалось сохранить: $error');
     }
+  }
+
+  Future<void> _chooseUtility(UtilityCategory category) async {
+    final type = await showUtilityTypeSheet(context, category);
+    if (type != null && mounted) await _connectUtility(type);
+  }
+
+  Future<void> _openDueBills() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const DueBillsScreen()),
+    );
+    if (mounted) await _reloadBills();
+  }
+
+  void _openExpenses() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExpensesScreen(bills: _bills, properties: _properties),
+      ),
+    );
   }
 
   Future<void> _openUtility(UtilityAccount account) async {
@@ -207,7 +253,7 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     // Без индикатора загрузки, чтобы не сбивать прокрутку при возврате.
     try {
       final accounts = await _repository.getUtilityAccounts(account.propertyId);
-      final bills = await _billing.getBills();
+      final bills = await _fetchBills();
       if (!mounted) return;
       setState(() {
         _bills = bills;
@@ -333,14 +379,29 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
               onOpen: _openProperties,
               onAdd: _addProperty,
             ),
+          if (_bills.any((bill) => !bill.isPaid)) ...[
+            const SizedBox(height: 12),
+            _dueCard(),
+          ],
           const SizedBox(height: 12),
           TotalBalanceCard(
             controller: widget.accounts,
             onTap: widget.onOpenAccounts,
           ),
           if (property != null) ...[
+            for (final category in UtilityCategory.values) ...[
+              const SizedBox(height: 18),
+              ..._utilities(property, category),
+            ],
+          ],
+          if (payments.isNotEmpty) ...[
             const SizedBox(height: 18),
-            ..._utilities(property),
+            NavCard(
+              icon: Icons.bar_chart,
+              title: 'Расходы в этом месяце',
+              value: formatMoney(paidInMonth(_bills, DateTime.now())),
+              onTap: _openExpenses,
+            ),
           ],
           const SizedBox(height: 18),
           SectionTitle(
@@ -374,15 +435,60 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     );
   }
 
-  List<Widget> _utilities(Property property) {
-    final bills = _bills.where((b) => b.propertyId == property.id).toList();
-    final status = statusOf(bills);
-    final allDue = totalDue(_bills);
+  Widget _dueCard() {
+    final unpaid = unpaidBills(_bills);
+    final now = DateTime.now();
+    final overdue = unpaid.where((bill) => bill.isOverdue(now)).length;
+    final nearest = unpaid.first.dueDate;
+    final count = formatCount(
+      unpaid.length,
+      'начисление',
+      'начисления',
+      'начислений',
+    );
+    return NavCard(
+      icon: Icons.event_outlined,
+      title: 'К оплате: $count',
+      value: formatMoney(totalDue(unpaid)),
+      isUrgent: overdue > 0,
+      note: overdue > 0
+          ? 'Просрочено: $overdue'
+          : nearest == null
+              ? null
+              : 'Ближайший срок — ${formatDate(nearest)}',
+      onTap: _openDueBills,
+    );
+  }
+
+  List<Widget> _utilities(Property property, UtilityCategory category) {
+    final bills = [
+      for (final bill in _bills)
+        if (bill.propertyId == property.id && bill.type.category == category)
+          bill,
+    ];
+    final accounts = _accounts.where((a) => a.type.category == category);
+    final tiles = [
+      for (final account in accounts) _accountCard(account),
+      if (accounts.isEmpty)
+        for (final type in _suggestedTypes[category]!)
+          UtilityCard(
+            type: type,
+            account: null,
+            bills: const [],
+            onTap: () => _connectUtility(type),
+          ),
+      _AddCard(
+        label: category == UtilityCategory.taxes
+            ? 'Добавить налог'
+            : 'Добавить услугу',
+        onTap: () => _chooseUtility(category),
+      ),
+    ];
 
     return [
       SectionTitle(
-        'Коммунальные счета',
-        trailing: switch (status) {
+        category.label,
+        trailing: switch (statusOf(bills)) {
           BillStatus.noBills => null,
           BillStatus.due => Text(
               'К оплате: ${formatMoney(totalDue(bills))}',
@@ -400,13 +506,6 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
             ),
         },
       ),
-      if (_properties.length > 1 && allDue > totalDue(bills)) ...[
-        const SizedBox(height: 2),
-        Text(
-          'По всем объектам: ${formatMoney(allDue)}',
-          style: TextStyle(color: context.colors.textSecondary),
-        ),
-      ],
       const SizedBox(height: 10),
       if (_accountsError != null)
         InlineError(
@@ -419,16 +518,18 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
           child: Center(child: CircularProgressIndicator()),
         )
       else
-        for (var i = 0; i < UtilityType.values.length; i += 2)
+        for (var i = 0; i < tiles.length; i += 2)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _utilityCard(UtilityType.values[i])),
+                  Expanded(child: tiles[i]),
                   const SizedBox(width: 10),
-                  Expanded(child: _utilityCard(UtilityType.values[i + 1])),
+                  Expanded(
+                    child: tiles.elementAtOrNull(i + 1) ?? const SizedBox(),
+                  ),
                 ],
               ),
             ),
@@ -436,17 +537,47 @@ class _HomeHubScreenState extends State<HomeHubScreen> {
     ];
   }
 
-  Widget _utilityCard(UtilityType type) {
-    final account = _accounts.where((a) => a.type == type).firstOrNull;
-    return UtilityCard(
-      type: type,
-      account: account,
-      bills: [
-        for (final bill in _bills)
-          if (bill.accountId == account?.id) bill,
-      ],
-      onTap: () =>
-          account == null ? _connectUtility(type) : _openUtility(account),
+  Widget _accountCard(UtilityAccount account) => UtilityCard(
+        type: account.type,
+        account: account,
+        bills: [
+          for (final bill in _bills)
+            if (bill.accountId == account.id) bill,
+        ],
+        onTap: () => _openUtility(account),
+      );
+}
+
+class _AddCard extends StatelessWidget {
+  const _AddCard({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add, color: context.colors.primary),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: context.colors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
