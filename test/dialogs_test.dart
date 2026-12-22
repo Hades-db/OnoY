@@ -101,12 +101,12 @@ void main() {
     await tester.enterText(field('Поставщик'), 'Электросеть');
     await tester.enterText(field('Лицевой счёт'), '12345');
     await tester.tap(find.text('Для населения с 1 мая 2026'));
-    await tester.enterText(field('Цена сверх лимита (необязательно)'), '');
+    await tester.enterText(field('Цена сверх лимита'), '');
     await tester.tap(find.text('Сохранить'));
     await tester.pumpAndSettle();
     expect(find.text('Введите цену сверх лимита'), findsOneWidget);
 
-    await tester.enterText(field('Цена сверх лимита (необязательно)'), '2,94');
+    await tester.enterText(field('Цена сверх лимита'), '2,94');
     await tester.tap(find.text('Сохранить'));
     await tester.pumpAndSettle();
     final tariff = draft!.tariff!;

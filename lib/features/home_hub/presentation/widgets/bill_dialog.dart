@@ -193,7 +193,7 @@ class _BillDialogState extends State<BillDialog> {
               child: InputDecorator(
                 isEmpty: dueDate == null,
                 decoration: InputDecoration(
-                  labelText: 'Оплатить до (необязательно)',
+                  labelText: 'Оплатить до',
                   suffixIcon: dueDate == null
                       ? const Icon(Icons.calendar_today_outlined)
                       : IconButton(

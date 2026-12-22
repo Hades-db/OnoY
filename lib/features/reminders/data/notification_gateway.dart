@@ -58,6 +58,10 @@ class LocalNotificationGateway implements NotificationGateway {
   Future<void> replaceAll(List<PlannedReminder> reminders) async {
     await _init();
     await _plugin.cancelAllPendingNotifications();
+    // До Android 12 неточное напоминание могло опоздать на несколько суток,
+    // зато точное не требует разрешения. На новых версиях разрешения у нас
+    // нет, но там система задерживает неточное не больше чем на час.
+    final canBeExact = await _android?.canScheduleExactNotifications() ?? false;
     for (final reminder in reminders) {
       await _plugin.zonedSchedule(
         id: reminder.id,
@@ -66,9 +70,9 @@ class LocalNotificationGateway implements NotificationGateway {
         // Момент времени уже точный, поэтому база часовых поясов не нужна.
         scheduledDate: tz.TZDateTime.from(reminder.at, tz.UTC),
         notificationDetails: _details,
-        // Без особого разрешения на точные будильники: система может
-        // задержать напоминание, обычно не больше чем на час.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: canBeExact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
   }

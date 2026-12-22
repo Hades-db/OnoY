@@ -214,14 +214,14 @@ class _UtilityAccountFormScreenState extends State<UtilityAccountFormScreen> {
     return [
       const SizedBox(height: 16),
       const _Heading(
-        'Тариф',
+        'Тариф (необязательно)',
         'Если указать, сумма посчитается сама после ввода показаний.',
       ),
       TextFormField(
         controller: _price,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Цена за $unit (необязательно)',
+          labelText: 'Цена за $unit',
           suffixText: 'сом',
         ),
         validator: (value) {
@@ -238,7 +238,7 @@ class _UtilityAccountFormScreenState extends State<UtilityAccountFormScreen> {
         controller: _limit,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Лимит в месяц (необязательно)',
+          labelText: 'Лимит в месяц',
           suffixText: unit,
         ),
         validator: (value) {
@@ -253,7 +253,7 @@ class _UtilityAccountFormScreenState extends State<UtilityAccountFormScreen> {
         controller: _overPrice,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: const InputDecoration(
-          labelText: 'Цена сверх лимита (необязательно)',
+          labelText: 'Цена сверх лимита',
           suffixText: 'сом',
         ),
         validator: (value) {
