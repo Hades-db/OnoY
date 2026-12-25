@@ -232,6 +232,44 @@ void main() {
       expect(notifications.scheduled, isEmpty);
     });
 
+    test('о постоянной сумме напоминает и без открытия приложения', () async {
+      final properties = PropertyRepository(database: database);
+      final billing = BillingRepository(database: database);
+      final home = await properties.addProperty(name: 'Дом', address: '');
+      final id = await properties.addUtilityAccount(
+        home,
+        const UtilityAccountDraft(
+          type: UtilityType.internet,
+          provider: 'Провайдер',
+          accountNumber: '1',
+          fixedAmount: 99000,
+        ),
+      );
+      await (await database.database).update(
+        'utility_accounts',
+        {'fixed_next': '2026-12-01T00:00:00.000'},
+      );
+      await billing.createFixedBills(DateTime(2026, 12));
+      final december = (await billing.getBills(accountId: id)).single;
+      await billing.updateBill(
+        december.id,
+        amount: december.amount,
+        period: december.period,
+        dueDate: DateTime(2026, 12, 25),
+      );
+      await billing.setPaidAt(december.id, DateTime(2026, 12));
+
+      await create().update(const ReminderSettings(bills: true));
+      final monthly = notifications.scheduled.where((r) => r.id < 200);
+      expect(monthly.map((r) => (r.at.month, r.body)), [
+        (1, 'Не оплачено: Интернет и ТВ — всего 990\u00A0сом'),
+        (2, 'Не оплачено: Интернет и ТВ — всего 1\u00A0980\u00A0сом'),
+      ]);
+      final deadlines = notifications.scheduled.where((r) => r.id >= 300);
+      expect(deadlines.first.at, DateTime(2027, 1, 22, 10));
+      expect(await billing.getBills(), hasLength(1));
+    });
+
     test('запрет в телефоне виден после включения', () async {
       final controller = create();
       await controller.update(const ReminderSettings(bills: true));

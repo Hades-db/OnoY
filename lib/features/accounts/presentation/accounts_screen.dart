@@ -43,9 +43,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final kind = await showModalBottomSheet<MoneyAccountKind>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             for (final kind in MoneyAccountKind.values)
               ListTile(
@@ -141,9 +145,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final action = await showModalBottomSheet<_AccountAction>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               title: Text(account.name),

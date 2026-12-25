@@ -22,9 +22,10 @@ class Tariff {
   final double? limit;
   final int? overPrice;
 
-  /// Стоимость [used] единиц в тыйынах.
-  int cost(double used) {
-    final cheap = min(used, limit ?? used);
+  /// Стоимость [used] единиц, израсходованных за [months] месяцев, в тыйынах.
+  int cost(double used, {int months = 1}) {
+    final limit = this.limit;
+    final cheap = limit == null ? used : min(used, limit * months);
     final sum = cheap * price + (used - cheap) * (overPrice ?? price);
     return (sum / (scale / 100)).round();
   }

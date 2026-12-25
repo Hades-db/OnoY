@@ -307,6 +307,17 @@ void main() {
       expect(bills, hasLength(3), reason: 'удалённое не возвращается');
     });
 
+    test('сбой часов не создаёт сотню начислений', () async {
+      final home = await properties.addProperty(name: 'Дом', address: '');
+      await connect(home, '2026-12-01T00:00:00.000');
+      await billing.createFixedBills(DateTime(2036, 12));
+      expect(await billing.getBills(), hasLength(12));
+      // Часы вернулись: начисления продолжаются.
+      await billing.createFixedBills(DateTime(2027, 1));
+      await billing.createFixedBills(DateTime(2027, 2));
+      expect(await billing.getBills(), hasLength(14));
+    });
+
     test('после отключения не начисляется', () async {
       final home = await properties.addProperty(name: 'Дом', address: '');
       final id = await connect(home, '2026-12-01T00:00:00.000');

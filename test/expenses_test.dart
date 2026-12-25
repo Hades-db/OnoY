@@ -8,6 +8,7 @@ import 'package:onoy/features/expenses/domain/expense_summary.dart';
 import 'package:onoy/features/expenses/presentation/expenses_screen.dart';
 import 'package:onoy/features/home_hub/domain/bill_summary.dart';
 import 'package:onoy/features/home_hub/domain/meter_usage.dart';
+import 'package:onoy/features/home_hub/domain/usage_cost.dart';
 import 'package:onoy/shared/models/bill.dart';
 import 'package:onoy/shared/models/meter_reading.dart';
 import 'package:onoy/shared/models/tariff.dart';
@@ -89,6 +90,42 @@ void main() {
     expect(light.cost(700), 114800);
     expect(light.cost(800), 114800 + 29400);
     expect(const Tariff(price: 172365).cost(10), 17237);
+  });
+
+  group('месячный лимит тарифа', () {
+    MeterReading reading(double value, DateTime takenAt) =>
+        MeterReading(id: 1, value: value, takenAt: takenAt);
+    int? amount(List<MeterReading> readings) =>
+        usageCost(Tariff.electricity2026, readings, 0)?.amount;
+
+    test('за два месяца действует два лимита', () {
+      final cost = usageCost(
+        Tariff.electricity2026,
+        [reading(1200, DateTime(2026, 12)), reading(0, DateTime(2026, 10))],
+        0,
+      )!;
+      expect((cost.amount, cost.months), (196800, 2));
+    });
+
+    test('несколько показаний за месяц делят один лимит', () {
+      final all = [
+        reading(1000, DateTime(2026, 12, 30)),
+        reading(500, DateTime(2026, 12, 15)),
+        reading(0, DateTime(2026, 12)),
+      ];
+      expect(amount(all.sublist(1))! + amount(all)!, 203000);
+    });
+
+    test('обычные ежемесячные показания друг на друга не влияют', () {
+      expect(
+        amount([
+          reading(1000, DateTime(2026, 12, 31)),
+          reading(500, DateTime(2026, 12)),
+          reading(0, DateTime(2026, 11)),
+        ]),
+        82000,
+      );
+    });
   });
 
   test('цена разбирается и показывается без потерь', () {

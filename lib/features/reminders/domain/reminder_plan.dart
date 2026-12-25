@@ -16,6 +16,9 @@ class ReminderSettings {
   /// Чтобы выбранный день был в каждом месяце, включая февраль.
   static const maxDay = 28;
 
+  /// На сколько месяцев вперёд составляется план.
+  static const months = 3;
+
   /// За сколько дней предупреждать о сроке оплаты.
   static const daysBeforeDue = 3;
 
@@ -72,20 +75,23 @@ List<PlannedReminder> planReminders({
   required ReminderSettings settings,
   required Iterable<Bill> bills,
   required Iterable<Meter> meters,
-  int months = 3,
+  int months = ReminderSettings.months,
 }) {
   final unpaid = bills.where((bill) => !bill.isPaid).toList();
-  final total = unpaid.fold(0, (sum, bill) => sum + bill.amount);
   final plan = <PlannedReminder>[];
 
   for (final (index, at) in _dates(now, settings, months).indexed) {
-    if (settings.bills && unpaid.isNotEmpty) {
+    // Среди начислений есть и будущие: в напоминание попадают наступившие.
+    final month = DateTime(at.year, at.month);
+    final current = unpaid.where((bill) => !bill.period.isAfter(month));
+    if (settings.bills && current.isNotEmpty) {
+      final total = current.fold(0, (sum, bill) => sum + bill.amount);
       plan.add(
         PlannedReminder(
           id: 100 + index,
           at: at,
           title: 'Пора оплатить счета',
-          body: 'Не оплачено: ${_types(unpaid.map((bill) => bill.type))} — '
+          body: 'Не оплачено: ${_types(current.map((bill) => bill.type))} — '
               'всего ${formatMoney(total)}',
         ),
       );

@@ -71,8 +71,7 @@ class BillingRepository {
     await database.transaction((transaction) async {
       final accounts = await transaction.query(
         'utility_accounts',
-        where: 'fixed_amount IS NOT NULL AND fixed_next <= ?',
-        whereArgs: [current.toIso8601String()],
+        where: 'fixed_amount IS NOT NULL AND fixed_next IS NOT NULL',
       );
       for (final account in accounts) {
         final id = account['id'] as int;
@@ -93,7 +92,7 @@ class BillingRepository {
                 period: DateTime.parse(last.single['period'] as String),
                 dueDate: DateTime.parse(last.single['due_date'] as String),
               );
-        var period = DateTime.parse(account['fixed_next'] as String);
+        var period = _nextFixed(account['fixed_next'] as String, current);
         while (!period.isAfter(current)) {
           final existing = await transaction.query(
             'bills',
@@ -122,6 +121,60 @@ class BillingRepository {
         );
       }
     });
+  }
+
+  /// Часы телефона могли временно уйти вперёд. Поэтому за один раз создаётся
+  /// не больше года, а слишком далёкий «следующий месяц» отбрасывается.
+  static DateTime _nextFixed(String saved, DateTime current) {
+    final next = DateTime.parse(saved);
+    if (next.isAfter(DateTime(current.year, current.month + 1))) return current;
+    final earliest = DateTime(current.year, current.month - 11);
+    return next.isBefore(earliest) ? earliest : next;
+  }
+
+  /// Постоянные начисления, которые появятся в ближайшие [months] месяцев.
+  /// В базе их ещё нет, а напоминания нужно запланировать заранее.
+  Future<List<Bill>> getUpcomingFixedBills(DateTime now, int months) async {
+    final database = await _database.database;
+    final rows = await database.rawQuery('''
+      SELECT a.*, p.name AS property_name, p.address AS property_address
+      FROM utility_accounts a
+      JOIN properties p ON p.id = a.property_id
+      WHERE a.fixed_amount IS NOT NULL AND a.fixed_next IS NOT NULL
+    ''');
+    final current = DateTime(now.year, now.month);
+    final last = DateTime(now.year, now.month + months);
+    final upcoming = <Bill>[];
+    for (final row in rows) {
+      final id = row['id'] as int;
+      final bills = await getBills(accountId: id);
+      final dated = bills.where((bill) => bill.dueDate != null).firstOrNull;
+      var period = _nextFixed(row['fixed_next'] as String, current);
+      for (;
+          !period.isAfter(last);
+          period = DateTime(period.year, period.month + 1)) {
+        if (bills.any((bill) => bill.period == period)) continue;
+        final type = UtilityType.values.byName(row['service_type'] as String);
+        final due = suggestDueDate(
+          type,
+          period,
+          previous: dated == null
+              ? null
+              : (period: dated.period, dueDate: dated.dueDate!),
+        );
+        upcoming.add(
+          Bill.fromMap({
+            ...row,
+            'id': 0,
+            'utility_account_id': id,
+            'amount': row['fixed_amount'],
+            'period': period.toIso8601String(),
+            'due_date': due?.toIso8601String(),
+          }),
+        );
+      }
+    }
+    return upcoming;
   }
 
   /// [paidAt] == null возвращает начисление в неоплаченные.

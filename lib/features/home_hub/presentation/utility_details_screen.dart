@@ -15,6 +15,7 @@ import '../data/billing_repository.dart';
 import '../data/property_repository.dart';
 import '../domain/bill_summary.dart';
 import '../domain/meter_usage.dart';
+import '../domain/usage_cost.dart';
 import 'utility_account_form_screen.dart';
 import 'widgets/account_number_button.dart';
 import 'widgets/bill_dialog.dart';
@@ -189,17 +190,20 @@ class _UtilityDetailsScreenState extends State<UtilityDetailsScreen> {
 
     // Есть тариф и расход — сразу предлагаем готовое начисление.
     final tariff = _account.tariff;
-    final used = meterUsage(_readings)
-        .where((usage) => usage.reading.id == id)
-        .firstOrNull
-        ?.used;
-    if (tariff == null || used == null) return;
-    final amount = tariff.cost(used);
-    if (amount == 0) return;
+    if (tariff == null) return;
+    final cost = usageCost(
+      tariff,
+      _readings,
+      _readings.indexWhere((reading) => reading.id == id),
+    );
+    if (cost == null || cost.amount == 0) return;
+    final span = cost.months == 1
+        ? ''
+        : ' за ${formatCount(cost.months, 'месяц', 'месяца', 'месяцев')}';
     await _addBill(
-      amount: amount,
+      amount: cost.amount,
       period: DateTime(draft.takenAt.year, draft.takenAt.month),
-      hint: 'Расход ${formatReading(used)} $unit по вашему тарифу. '
+      hint: 'Расход ${formatReading(cost.used)} $unit$span по вашему тарифу. '
           'Сверьте сумму с квитанцией.',
     );
   }

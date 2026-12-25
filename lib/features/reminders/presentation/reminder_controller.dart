@@ -47,7 +47,13 @@ class ReminderController extends ChangeNotifier {
           ? planReminders(
               now: _now(),
               settings: settings,
-              bills: await _billing.getBills(),
+              bills: [
+                ...await _billing.getBills(),
+                ...await _billing.getUpcomingFixedBills(
+                  _now(),
+                  ReminderSettings.months,
+                ),
+              ],
               meters: await _repository.getMeters(),
             )
           : const [],
