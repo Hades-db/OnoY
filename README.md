@@ -66,3 +66,9 @@ lib/
 └── features/  home_hub, expenses, accounts, qr_scanner, receipts, reminders, backup,
                lock, profile
 ```
+
+## Лицензия
+
+Все права защищены. Использовать, копировать и распространять код и дизайн OnoY можно только с письменного
+разрешения автора, подробности — в [LICENSE](LICENSE). Шрифты Roboto распространяются по лицензии
+[Apache 2.0](assets/fonts/LICENSE.txt).
